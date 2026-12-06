@@ -101,6 +101,9 @@ const CHAT_HISTORY = 100; // messages kept
 const CHAT_BURST = 5; // max messages...
 const CHAT_WINDOW_MS = 5000; // ...per 5 seconds, per player
 const WRONG_FLASH_MS = 1200;
+const GIF_MESSAGE =
+  /^(https:\/\/([a-z0-9-]+\.)*(giphy|tenor)\.com\/\S+|data:image\/(gif|webp|png);base64,[A-Za-z0-9+/=]+)$/i;
+const MAX_GIF_LENGTH = 2_000_000;
 
 const INITIAL_GAME: GameState = {
   phase: "lobby",
@@ -123,15 +126,60 @@ function shuffle<T>(items: T[]): T[] {
   return items;
 }
 
+const readJson = <T>(key: string): T | null => {
+  try {
+    const s = sessionStorage.getItem(key);
+    return s ? (JSON.parse(s) as T) : null;
+  } catch {
+    return null;
+  }
+};
+const writeJson = (key: string, value: unknown) => {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage full, ignore */
+  }
+};
+
+const playerToken = (code: string) => {
+  const key = `gts-${code}-token`;
+  let t = sessionStorage.getItem(key);
+  if (!t) {
+    t = Math.random().toString(36).slice(2, 10);
+    sessionStorage.setItem(key, t);
+  }
+  return t;
+};
+
+// call this from your "Leave lobby" button, so the old lobby isn't resumed
+export function forgetLobby(code: string) {
+  ["host", "token", "joined"].forEach((k) =>
+    sessionStorage.removeItem(`gts-${code}-${k}`),
+  );
+}
+
+type Snapshot = {
+  list: Player[];
+  current: GameState;
+  queue: QueueItem[];
+  roundIndex: number;
+  songs: [string, Song[]][];
+  names: [string, string][];
+  chatLog: ChatMessage[];
+};
+
 export function useLobby(code: string, isHost: boolean, username: string) {
   const [players, setPlayers] = useState<Player[]>([]);
   const [game, setGameState] = useState<GameState>(INITIAL_GAME);
   const [myId, setMyId] = useState("");
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [status, setStatus] = useState<"connecting" | "connected" | "error">(
-    "connecting",
-  );
+  const [status, setStatus] = useState<
+    "connecting" | "reconnecting" | "connected" | "error"
+  >("connecting");
+  const [attempt, setAttempt] = useState(0);
+  const retries = useRef(0);
   const [live, setLive] = useState<Live | null>(null);
   const typingRef = useRef<((text: string) => void) | null>(null);
   const [error, setError] = useState("");
@@ -142,6 +190,8 @@ export function useLobby(code: string, isHost: boolean, username: string) {
   const guessRef = useRef<((text: string) => void) | null>(null);
   const replayRef = useRef<(() => void) | null>(null);
   const chatRef = useRef<((text: string) => void) | null>(null);
+
+  const fellBack = useRef(false);
 
   useEffect(() => {
     if (!username) return;
@@ -164,23 +214,40 @@ export function useLobby(code: string, isHost: boolean, username: string) {
     if (isHost) {
       peer = new Peer(PREFIX + code);
       const connections = connectionsRef.current;
-      const songsByPlayer = new Map<string, Song[]>();
-      let list: Player[] = [];
-      let current: GameState = INITIAL_GAME;
-      let hostId = "";
-      let queue: QueueItem[] = [];
-      let roundIndex = -1;
-      let liveData: Live = { round: -1, texts: {}, wrong: {} };
+      const snapKey = `gts-${code}-host`;
+      const saved = readJson<Snapshot>(snapKey);
 
-      let chatLog: ChatMessage[] = [];
+      const songsByPlayer = new Map<string, Song[]>(saved?.songs ?? []);
+      const names = new Map<string, string>(saved?.names ?? []);
+      let list: Player[] = saved?.list ?? [];
+      let current: GameState = saved?.current ?? INITIAL_GAME;
+      let queue: QueueItem[] = saved?.queue ?? [];
+      let roundIndex = saved?.roundIndex ?? -1;
+      let chatLog: ChatMessage[] = saved?.chatLog ?? [];
+      let hostId = "";
+      let liveData: Live = { round: roundIndex, texts: {}, wrong: {} };
       let chatCounter = 0;
       const chatTimes = new Map<string, number[]>();
+
+      const save = () => {
+        const snap: Snapshot = {
+          list,
+          current,
+          queue,
+          roundIndex,
+          songs: [...songsByPlayer],
+          names: [...names],
+          chatLog: chatLog.filter((m) => m.text.length < 2000).slice(-50),
+        };
+        writeJson(snapKey, snap);
+      };
 
       const broadcast = () => {
         setPlayers(list);
         connections.forEach((c) => {
           if (c.open) c.send({ type: "players", players: list } as Message);
         });
+        save();
       };
 
       // change part of the game state and send it to everybody
@@ -190,6 +257,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
         connections.forEach((c) => {
           if (c.open) c.send({ type: "game", game: current } as Message);
         });
+        save();
       };
 
       const reply = (playerId: string, msg: GuessResult) => {
@@ -212,10 +280,12 @@ export function useLobby(code: string, isHost: boolean, username: string) {
         const player = list.find((p) => p.id === playerId);
         if (!player) return;
 
-        const text = String(raw)
-          .replace(/\s+/g, " ")
-          .trim()
-          .slice(0, MAX_CHAT_LENGTH);
+        const trimmed = String(raw).trim();
+        const isGif =
+          trimmed.length <= MAX_GIF_LENGTH && GIF_MESSAGE.test(trimmed);
+        const text = isGif
+          ? trimmed
+          : String(raw).replace(/\s+/g, " ").trim().slice(0, MAX_CHAT_LENGTH);
         if (!text) return;
 
         // slow down spam
@@ -238,6 +308,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
         connections.forEach((c) => {
           if (c.open) c.send({ type: "chat", message } as Message);
         });
+        save();
       };
 
       /* ---------- live typing ---------- */
@@ -436,7 +507,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
         const lanes = shuffle(
           [...songsByPlayer.entries()].map(([ownerId, songs]) => ({
             ownerId,
-            ownerName: list.find((p) => p.id === ownerId)?.name ?? "Player",
+            ownerName: names.get(ownerId) ?? "Player",
             songs: shuffle([...songs]),
           })),
         );
@@ -504,9 +575,37 @@ export function useLobby(code: string, isHost: boolean, username: string) {
         }, 1000);
       };
 
+      const runTimer = (left: number, onEnd: () => void) => {
+        clearInterval(timer);
+        timer = setInterval(() => {
+          left -= 1;
+          if (left > 0) publish({ timeLeft: left });
+          else onEnd();
+        }, 1000);
+      };
+
+      const resume = () => {
+        if (current.phase === "countdown")
+          publish({ phase: "lobby", countdown: 0 });
+        if (current.phase === "pick") runTimer(current.timeLeft, startGuessing);
+        if (current.phase === "guess") runTimer(current.timeLeft, endRound);
+        if (current.phase === "reveal") runTimer(current.timeLeft, nextRound);
+
+        // players who don't come back within 20 s are dropped from the list
+        timeouts.push(
+          setTimeout(() => {
+            list = list.filter((p) => p.isHost || connections.get(p.id)?.open);
+            broadcast();
+            checkAllDone();
+            checkRoundDone();
+          }, 20000),
+        );
+      };
+
       // the host picks songs, guesses and chats too
       submitRef.current = (songs) => {
         songsByPlayer.set(hostId, songs);
+        save();
         checkAllDone();
       };
       guessRef.current = (text) => handleGuess(hostId, text);
@@ -526,10 +625,17 @@ export function useLobby(code: string, isHost: boolean, username: string) {
 
       peer.on("open", (id) => {
         hostId = id;
+        retries.current = 0;
         setMyId(id);
-        list = [{ id, name: username, isHost: true }];
+        if (!list.some((p) => p.id === id)) {
+          list = [{ id, name: username, isHost: true }, ...list];
+        }
+        names.set(id, username);
         setPlayers(list);
+        setGameState(current);
+        setMessages(chatLog);
         setStatus("connected");
+        if (saved) resume();
       });
 
       peer.on("connection", (conn) => {
@@ -538,13 +644,11 @@ export function useLobby(code: string, isHost: boolean, username: string) {
         conn.on("data", (data) => {
           const msg = data as Message;
           if (msg.type === "join") {
+            const name = cleanName(msg.name) || defaultName();
+            names.set(conn.peer, name);
             list = [
               ...list.filter((p) => p.id !== conn.peer),
-              {
-                id: conn.peer,
-                name: cleanName(msg.name) || defaultName(),
-                isHost: false,
-              },
+              { id: conn.peer, name, isHost: false },
             ];
             broadcast();
             conn.send({ type: "game", game: current } as Message);
@@ -553,6 +657,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
           }
           if (msg.type === "songs") {
             songsByPlayer.set(conn.peer, msg.songs.slice(0, SONGS_REQUIRED));
+            save();
             checkAllDone();
           }
           if (msg.type === "guess") {
@@ -567,8 +672,8 @@ export function useLobby(code: string, isHost: boolean, username: string) {
         });
 
         conn.on("close", () => {
+          if (connections.get(conn.peer) !== conn) return; // a newer connection replaced it
           connections.delete(conn.peer);
-          songsByPlayer.delete(conn.peer);
           chatTimes.delete(conn.peer);
           list = list.filter((p) => p.id !== conn.peer);
           broadcast();
@@ -579,37 +684,53 @@ export function useLobby(code: string, isHost: boolean, username: string) {
 
       peer.on("error", (err) => {
         if (err.type === "unavailable-id") {
-          fail("This lobby code is already in use. Go back and try again.");
-        } else {
-          fail("Connection problem: " + err.type);
+          if (retries.current < 4) {
+            // maybe the old registration is just about to expire
+            retries.current += 1;
+            timeouts.push(setTimeout(() => setAttempt((a) => a + 1), 1500));
+          } else if (!fellBack.current) {
+            // still taken: join with a new identity instead of failing
+            fellBack.current = true;
+            sessionStorage.removeItem(`gts-${code}-token`);
+            setAttempt((a) => a + 1);
+          } else {
+            fail("Couldn't join the lobby. Try again in a few seconds.");
+          }
         }
       });
     } else {
-      peer = new Peer();
+      const token = playerToken(code);
+      const joinedKey = `gts-${code}-joined`;
       let kicked = false;
+      let tries = 0;
+      let conn: DataConnection | null = null;
 
-      peer.on("open", (id) => {
-        setMyId(id);
-        const conn = peer.connect(PREFIX + code, { reliable: true });
+      // stable id: the host recognizes you when you come back
+      peer = new Peer(`${PREFIX}${code}-p-${token}`);
 
-        conn.on("open", () => {
-          conn.send({ type: "join", name: username } as Message);
-          submitRef.current = (songs) => {
-            if (conn.open) conn.send({ type: "songs", songs } as Message);
-          };
-          typingRef.current = (text) => {
-            if (conn.open) conn.send({ type: "typing", text } as Message);
-          };
-          guessRef.current = (text) => {
-            if (conn.open) conn.send({ type: "guess", text } as Message);
-          };
-          chatRef.current = (text) => {
-            if (conn.open) conn.send({ type: "say", text } as Message);
-          };
+      const retry = () => {
+        if (kicked) return;
+        setStatus("reconnecting");
+        if (tries++ >= 30) {
+          fail("The host left the lobby.");
+          return;
+        }
+        timeouts.push(setTimeout(connect, 2000));
+      };
+
+      const connect = () => {
+        if (kicked || peer.destroyed) return;
+        const c = peer.connect(PREFIX + code, { reliable: true });
+        conn = c;
+
+        c.on("open", () => {
+          tries = 0;
+          sessionStorage.setItem(joinedKey, "1");
+          c.send({ type: "join", name: username } as Message);
           setStatus("connected");
         });
 
-        conn.on("data", (data) => {
+        c.on("data", (data) => {
           const msg = data as Message;
           if (msg.type === "players") setPlayers(msg.players);
           if (msg.type === "game") {
@@ -627,18 +748,50 @@ export function useLobby(code: string, isHost: boolean, username: string) {
           if (msg.type === "chatHistory") setMessages(msg.messages);
           if (msg.type === "kicked") {
             kicked = true;
+            forgetLobby(code);
             fail("You were removed from the lobby by the leader.");
           }
         });
 
-        conn.on("close", () => {
-          if (!kicked) fail("The host left the lobby.");
+        c.on("close", () => {
+          if (conn !== c) return; // an old connection, already replaced
+          retry();
         });
+      };
+
+      const send = (m: Message) => {
+        if (conn?.open) conn.send(m);
+      };
+      submitRef.current = (songs) => send({ type: "songs", songs });
+      typingRef.current = (text) => send({ type: "typing", text });
+      guessRef.current = (text) => send({ type: "guess", text });
+      chatRef.current = (text) => send({ type: "say", text });
+
+      peer.on("open", (id) => {
+        retries.current = 0;
+        fellBack.current = false;
+        setMyId(id);
+        connect();
+      });
+
+      // lost the signaling server (wifi blip): reconnect instead of dying
+      peer.on("disconnected", () => {
+        if (!peer.destroyed) peer.reconnect();
       });
 
       peer.on("error", (err) => {
-        if (err.type === "peer-unavailable") {
-          fail("Lobby not found. Check the code and try again.");
+        if (err.type === "unavailable-id") {
+          // old tab still registered after a refresh
+          if (retries.current < 10) {
+            retries.current += 1;
+            timeouts.push(setTimeout(() => setAttempt((a) => a + 1), 1500));
+          } else {
+            fail("You're already connected to this lobby in another tab.");
+          }
+        } else if (err.type === "peer-unavailable") {
+          // the host may just be refreshing: keep trying if we were already in
+          if (sessionStorage.getItem(joinedKey)) retry();
+          else fail("Lobby not found. Check the code and try again.");
         } else {
           fail("Connection problem: " + err.type);
         }
@@ -657,7 +810,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
       connectionsRef.current.clear();
       peer.destroy();
     };
-  }, [code, isHost, username]);
+  }, [code, isHost, username, attempt]);
 
   const kick = (playerId: string) => {
     const conn = connectionsRef.current.get(playerId);

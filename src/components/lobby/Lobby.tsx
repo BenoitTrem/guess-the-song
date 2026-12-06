@@ -5,7 +5,6 @@ import {
   Navigate,
   useNavigate,
 } from "react-router-dom";
-import { useLobby } from "../hooks/useLobby";
 import { useUsername } from "../hooks/useUsername";
 import CopyField from "./CopyField";
 import ConfirmModal from "./ConfirmModal";
@@ -16,6 +15,7 @@ import "./Lobby.css";
 import VolumeSlider from "./VolumeSlider";
 import Chat from "./Chat";
 import { Crown } from "lucide-react";
+import { useLobby, forgetLobby } from "../hooks/useLobby";
 
 export default function Lobby() {
   const { code } = useParams();
@@ -23,7 +23,8 @@ export default function Lobby() {
   const navigate = useNavigate();
   const isHost = state?.isHost === true;
   const { username } = useUsername();
-  const [showQuitModal, setShowQuitModal] = useState(false);
+  const [showQuitModalHost, setShowQuitModalHost] = useState(false);
+  const [showQuitModalClient, setShowQuitModalClient] = useState(false);
 
   const {
     players,
@@ -51,8 +52,8 @@ export default function Lobby() {
   const canStart = players.length > 1;
 
   const handleQuit = () => {
-    if (isHost) setShowQuitModal(true);
-    else navigate("/");
+    if (isHost && players.length > 1) setShowQuitModalHost(true);
+    else setShowQuitModalClient(true);
   };
 
   return (
@@ -60,13 +61,19 @@ export default function Lobby() {
       {game.phase === "lobby" && <h2>Lobby</h2>}
 
       {status === "connecting" && <p>Connecting...</p>}
+      {status === "reconnecting" && (
+        <p className="hint">Connection lost. Reconnecting...</p>
+      )}
       {status === "error" && (
         <>
           <p className="error">{error}</p>
           <div className="center">
             <button
               className="button btn-error"
-              onClick={() => (window.location.href = "/")}
+              onClick={() => {
+                forgetLobby(code!);
+                window.location.href = "/";
+              }}
             >
               Back to home
             </button>
@@ -74,7 +81,7 @@ export default function Lobby() {
         </>
       )}
 
-      {status === "connected" && (
+      {(status === "connected" || status === "reconnecting") && (
         <>
           {(game.phase === "pick" ||
             game.phase === "guess" ||
@@ -166,13 +173,28 @@ export default function Lobby() {
         </>
       )}
 
-      {showQuitModal && (
+      {showQuitModalHost && (
         <ConfirmModal
           title="Close the lobby?"
           message="This will remove everyone from the lobby."
           confirmLabel="Close lobby"
-          onConfirm={() => navigate("/")}
-          onCancel={() => setShowQuitModal(false)}
+          onConfirm={() => {
+            forgetLobby(code!);
+            navigate("/");
+          }}
+          onCancel={() => setShowQuitModalHost(false)}
+        />
+      )}
+      {showQuitModalClient && (
+        <ConfirmModal
+          title="Leave the lobby?"
+          message="This will remove you from the lobby."
+          confirmLabel="Leave lobby"
+          onConfirm={() => {
+            forgetLobby(code!);
+            navigate("/");
+          }}
+          onCancel={() => setShowQuitModalClient(false)}
         />
       )}
     </section>

@@ -269,7 +269,7 @@ export default function PickPage({ timeLeft, onSongsChange }: Props) {
                   className="slider"
                   type="range"
                   min={1}
-                  max={10}
+                  max={120}
                   value={length}
                   onChange={(e) => setLength(Number(e.target.value))}
                 />

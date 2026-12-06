@@ -1,4 +1,3 @@
-/* sits on the left side of the card (the .lobby card must be position: relative) */
 .volume {
   position: absolute;
   right: calc(100% + 16px);
@@ -15,7 +14,6 @@
   box-shadow: var(--shadow);
 }
 
-/* vertical slider, loudest at the top */
 .lobby .volume input[type="range"] {
   writing-mode: vertical-lr;
   direction: rtl;
@@ -27,7 +25,24 @@
   background: none;
   box-shadow: none;
   accent-color: var(--accent);
-  cursor: pointer;
+  cursor: grab;
+}
+
+.lobby .volume input[type="range"]:active {
+  cursor: grabbing;
+}
+
+.lobby .volume input[type="range"]::-webkit-slider-thumb {
+  cursor: grab;
+}
+.lobby .volume input[type="range"]:active::-webkit-slider-thumb {
+  cursor: grabbing;
+}
+.lobby .volume input[type="range"]::-moz-range-thumb {
+  cursor: grab;
+}
+.lobby .volume input[type="range"]:active::-moz-range-thumb {
+  cursor: grabbing;
 }
 
 .volume button {
@@ -40,7 +55,6 @@
   color: var(--text);
 }
 
-/* not enough room on the left: put it inside the card as a horizontal bar */
 @media (max-width: 900px) {
   .volume {
     position: static;
