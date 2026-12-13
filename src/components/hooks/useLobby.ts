@@ -29,6 +29,13 @@ export type Round = {
 };
 export type Reveal = { title: string; ownerName: string };
 
+export type RecapSong = { videoId: string; title: string; start: number };
+export type RecapEntry = {
+  ownerId: string;
+  ownerName: string;
+  songs: RecapSong[];
+};
+
 export type GameState = {
   phase: Phase;
   countdown: number;
@@ -37,7 +44,8 @@ export type GameState = {
   reveal: Reveal | null;
   solved: string[]; // player ids who found the current song
   gained: Record<string, number>; // points each player won this round
-  scores: Record<string, number>; // total points
+  scores: Record<string, number>;
+  recap: RecapEntry[];
 };
 export type Feedback = {
   round: number;
@@ -94,12 +102,12 @@ const toFeedback = (m: GuessResult): Feedback => ({
 const PREFIX = "guessthesong-";
 export const SONGS_REQUIRED = 3;
 export const PICK_SECONDS = 5 * 60;
-export const GUESS_SECONDS = 45;
-export const REVEAL_SECONDS = 7;
+export const GUESS_SECONDS = 75;
+export const REVEAL_SECONDS = 15;
 export const MAX_CHAT_LENGTH = 200;
-const CHAT_HISTORY = 100; // messages kept
-const CHAT_BURST = 5; // max messages...
-const CHAT_WINDOW_MS = 5000; // ...per 5 seconds, per player
+const CHAT_HISTORY = 100;
+const CHAT_BURST = 5;
+const CHAT_WINDOW_MS = 5000;
 const WRONG_FLASH_MS = 1200;
 const GIF_MESSAGE =
   /^(https:\/\/([a-z0-9-]+\.)*(giphy|tenor)\.com\/\S+|data:image\/(gif|webp|png);base64,[A-Za-z0-9+/=]+)$/i;
@@ -114,6 +122,7 @@ const INITIAL_GAME: GameState = {
   solved: [],
   gained: {},
   scores: {},
+  recap: [],
 };
 
 type QueueItem = { ownerId: string; ownerName: string; song: Song };
@@ -357,6 +366,22 @@ export function useLobby(code: string, isHost: boolean, username: string) {
         roundIndex += 1;
 
         if (roundIndex >= queue.length) {
+          // group the played songs by owner
+          const byOwner = new Map<string, RecapEntry>();
+          for (const item of queue) {
+            const entry = byOwner.get(item.ownerId) ?? {
+              ownerId: item.ownerId,
+              ownerName: item.ownerName,
+              songs: [],
+            };
+            entry.songs.push({
+              videoId: item.song.videoId,
+              title: item.song.title,
+              start: item.song.start,
+            });
+            byOwner.set(item.ownerId, entry);
+          }
+
           publish({
             phase: "results",
             round: null,
@@ -364,6 +389,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
             solved: [],
             gained: {},
             timeLeft: 0,
+            recap: [...byOwner.values()],
           });
           return;
         }
@@ -457,7 +483,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
           timeouts.push(
             setTimeout(() => {
               if (wrongRound !== roundIndex) return;
-              if (liveData.texts[playerId] !== text) return; // typed again
+              if (liveData.texts[playerId] !== text) return;
               liveData = {
                 ...liveData,
                 texts: { ...liveData.texts, [playerId]: "" },
@@ -591,7 +617,6 @@ export function useLobby(code: string, isHost: boolean, username: string) {
         if (current.phase === "guess") runTimer(current.timeLeft, endRound);
         if (current.phase === "reveal") runTimer(current.timeLeft, nextRound);
 
-        // players who don't come back within 20 s are dropped from the list
         timeouts.push(
           setTimeout(() => {
             list = list.filter((p) => p.isHost || connections.get(p.id)?.open);
@@ -708,6 +733,18 @@ export function useLobby(code: string, isHost: boolean, username: string) {
       // stable id: the host recognizes you when you come back
       peer = new Peer(`${PREFIX}${code}-p-${token}`);
 
+      timeouts.push(
+        setTimeout(() => {
+          if (peer.open) return;
+          if (retries.current < 3) {
+            retries.current += 1;
+            setAttempt((a) => a + 1);
+          } else {
+            fail("Couldn't reach the server. Refresh the page and try again.");
+          }
+        }, 10000),
+      );
+
       const retry = () => {
         if (kicked) return;
         setStatus("reconnecting");
@@ -722,6 +759,15 @@ export function useLobby(code: string, isHost: boolean, username: string) {
         if (kicked || peer.destroyed) return;
         const c = peer.connect(PREFIX + code, { reliable: true });
         conn = c;
+
+        timeouts.push(
+          setTimeout(() => {
+            if (c.open || conn !== c) return;
+            conn = null;
+            c.close();
+            retry();
+          }, 8000),
+        );
 
         c.on("open", () => {
           tries = 0;

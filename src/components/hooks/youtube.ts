@@ -35,7 +35,7 @@ export async function searchVideos(query: string): Promise<VideoResult[]> {
     new URLSearchParams({
       part: "snippet",
       type: "video",
-      maxResults: "6",
+      maxResults: "25",
       videoEmbeddable: "true",
       q: query,
       key: API_KEY,

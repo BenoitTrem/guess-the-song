@@ -60,6 +60,7 @@ export default function Chat({ messages, myId, onSend, paused }: Props) {
 
   const search = async () => {
     if (!query.trim()) return;
+    (document.activeElement as HTMLElement | null)?.blur();
     try {
       const r = await fetch(
         `https://api.giphy.com/v1/gifs/search?api_key=${GIPHY_KEY}&q=${encodeURIComponent(query)}&limit=12&rating=g`,
@@ -187,13 +188,25 @@ export default function Chat({ messages, myId, onSend, paused }: Props) {
       <div className="chat-form">
         {picking && (
           <div className="gif-picker">
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && search()}
-              placeholder="Search GIFs"
-              aria-label="Search GIFs"
-            />
+            <form
+              className="gif-search"
+              onSubmit={(e) => {
+                e.preventDefault();
+                search();
+              }}
+            >
+              <input
+                type="search"
+                enterKeyHint="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search GIFs"
+                aria-label="Search GIFs"
+              />
+              <button type="submit" disabled={!query.trim()}>
+                Search
+              </button>
+            </form>
             <div className="gif-grid">
               {results.map((u) => (
                 <img key={u} src={u} alt="" onClick={() => pick(u)} />

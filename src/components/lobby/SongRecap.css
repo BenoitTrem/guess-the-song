@@ -1,0 +1,77 @@
+.recap {
+  margin-top: 24px;
+  text-align: left;
+}
+
+.recap h3 {
+  margin: 0 0 12px;
+}
+
+.recap-player {
+  margin-bottom: 16px;
+}
+
+.recap-player h4 {
+  margin: 0 0 8px;
+  color: var(--text-h);
+}
+
+.recap-player ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.recap-song {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.2s ease;
+}
+
+.recap-song:hover {
+  border-color: var(--accent);
+}
+
+.recap-song img {
+  flex-shrink: 0;
+  width: 120px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.recap-song span {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.recap-song strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+
+.recap-song small {
+  opacity: 0.7;
+}
+
+@media (max-width: 600px) {
+  .recap-song img {
+    width: 90px;
+  }
+}

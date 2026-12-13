@@ -205,3 +205,44 @@
   border-radius: 6px;
   cursor: pointer;
 }
+
+.gif-search {
+  display: flex;
+  gap: 8px;
+}
+
+.gif-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  /* 16px stops iOS from zooming in when you tap an input */
+  .chat textarea,
+  .chat .gif-search input {
+    font-size: 16px;
+  }
+
+  .chat {
+    height: 420px;
+  }
+
+  .chat-row {
+    flex-wrap: wrap;
+  }
+
+  .chat-row textarea {
+    flex: 1 1 100%;
+    min-height: 56px;
+  }
+
+  .chat-row button {
+    flex: 1;
+    min-height: 44px;
+    max-height: none;
+  }
+
+  .gif-grid {
+    max-height: 140px;
+  }
+}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   useParams,
   useLocation,
@@ -16,6 +16,7 @@ import VolumeSlider from "./VolumeSlider";
 import Chat from "./Chat";
 import { Crown } from "lucide-react";
 import { useLobby, forgetLobby } from "../hooks/useLobby";
+import SongRecap from "./SongRecap";
 
 export default function Lobby() {
   const { code } = useParams();
@@ -25,6 +26,46 @@ export default function Lobby() {
   const { username } = useUsername();
   const [showQuitModalHost, setShowQuitModalHost] = useState(false);
   const [showQuitModalClient, setShowQuitModalClient] = useState(false);
+
+  const [ready, setReady] = useState(
+    isHost || !!navigator.userActivation?.hasBeenActive,
+  );
+
+  useEffect(() => {
+    let armed = false;
+
+    const arm = () => {
+      if (armed) return;
+      armed = true;
+      window.history.pushState(window.history.state, "", window.location.href);
+    };
+
+    const onPopState = () => {
+      if (armed) window.history.go(1);
+    };
+
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+
+    if (navigator.userActivation?.hasBeenActive) {
+      arm();
+    } else {
+      window.addEventListener("pointerup", arm, { once: true });
+      window.addEventListener("keydown", arm, { once: true });
+    }
+
+    window.addEventListener("popstate", onPopState);
+    window.addEventListener("beforeunload", onBeforeUnload);
+
+    return () => {
+      window.removeEventListener("pointerup", arm);
+      window.removeEventListener("keydown", arm);
+      window.removeEventListener("popstate", onPopState);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+    };
+  }, []);
 
   const {
     players,
@@ -42,9 +83,20 @@ export default function Lobby() {
     sendChat,
     live,
     sendTyping,
-  } = useLobby(code!, isHost, username);
+  } = useLobby(code!, isHost, ready ? username : "");
 
   if (!username) return <Navigate to="/" replace />;
+
+  if (!ready) {
+    return (
+      <section className="card lobby">
+        <h2>Join the lobby</h2>
+        <button className="start-btn" onClick={() => setReady(true)}>
+          Join game
+        </button>
+      </section>
+    );
+  }
 
   const sorted = [...players].sort(
     (a, b) => Number(b.isHost) - Number(a.isHost),
@@ -159,6 +211,7 @@ export default function Lobby() {
               onTyping={sendTyping}
             />
           )}
+          {game.phase === "results" && <SongRecap recap={game.recap} />}
           <Chat
             messages={messages}
             myId={myId}

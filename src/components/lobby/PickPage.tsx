@@ -21,6 +21,8 @@ type Selected = { id: string; title: string };
 const formatTime = (s: number) =>
   `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
+const PAGE_SIZE = 5;
+
 export default function PickPage({ timeLeft, onSongsChange }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<VideoResult[]>([]);
@@ -30,9 +32,11 @@ export default function PickPage({ timeLeft, onSongsChange }: Props) {
   const [selected, setSelected] = useState<Selected | null>(null);
   const [duration, setDuration] = useState(0);
   const [start, setStart] = useState(0);
-  const [length, setLength] = useState(5);
+  const [length, setLength] = useState(10);
 
   const [songs, setSongs] = useState<Song[]>([]);
+
+  const [page, setPage] = useState(0);
 
   const playerBox = useRef<HTMLDivElement>(null);
   const playerRef = useRef<any>(null);
@@ -54,6 +58,8 @@ export default function PickPage({ timeLeft, onSongsChange }: Props) {
     if (!text) return;
     setSearchError("");
     setResults([]);
+
+    setPage(0);
 
     // A pasted link goes straight to the preview
     const id = parseVideoId(text);
@@ -182,7 +188,19 @@ export default function PickPage({ timeLeft, onSongsChange }: Props) {
     setQuery("");
   };
 
+  const cancel = () => {
+    setSelected(null);
+    setPlayerError("");
+    setQuery("");
+    setResults([]);
+    setSearchError("");
+    setPage(0);
+  };
+
   const maxStart = Math.max(0, duration - length);
+
+  const pageCount = Math.ceil(results.length / PAGE_SIZE);
+  const visible = results.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   return (
     <div className="pick">
@@ -220,29 +238,60 @@ export default function PickPage({ timeLeft, onSongsChange }: Props) {
               >
                 {searching ? "Searching..." : "Search"}
               </button>
+              <button
+                className="secondary"
+                onClick={cancel}
+                disabled={!query.trim() || searching}
+              >
+                Clear
+              </button>
             </div>
           </div>
 
           {searchError && <p className="error">{searchError}</p>}
 
           {results.length > 0 && (
-            <ul className="results">
-              {results.map((r) => (
-                <li key={r.id}>
+            <>
+              <ul className="results">
+                {visible.map((r) => (
+                  <li key={r.id}>
+                    <button
+                      className="secondary result-btn"
+                      onClick={() => choose({ id: r.id, title: r.title })}
+                    >
+                      <img src={r.thumb} alt="" width={96} height={54} />
+                      <span>
+                        <strong>{r.title}</strong>
+                        <br />
+                        <small>{r.channel}</small>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+
+              {pageCount > 1 && (
+                <div className="pager">
                   <button
-                    className="secondary result-btn"
-                    onClick={() => choose({ id: r.id, title: r.title })}
+                    className="secondary"
+                    onClick={() => setPage((p) => p - 1)}
+                    disabled={page === 0}
                   >
-                    <img src={r.thumb} alt="" width={96} height={54} />
-                    <span>
-                      <strong>{r.title}</strong>
-                      <br />
-                      <small>{r.channel}</small>
-                    </span>
+                    Previous
                   </button>
-                </li>
-              ))}
-            </ul>
+                  <span>
+                    {page + 1} / {pageCount}
+                  </span>
+                  <button
+                    className="secondary"
+                    onClick={() => setPage((p) => p + 1)}
+                    disabled={page >= pageCount - 1}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </>
           )}
 
           {selected && (
@@ -250,6 +299,9 @@ export default function PickPage({ timeLeft, onSongsChange }: Props) {
               <p className="clip-title">{selected.title}</p>
               <div className="player" ref={playerBox} />
               {playerError && <p className="error">{playerError}</p>}
+              <button className="secondary remove-btn" onClick={cancel}>
+                Remove video
+              </button>
               <label>
                 Start at {formatTime(start)}
                 <input
@@ -269,7 +321,7 @@ export default function PickPage({ timeLeft, onSongsChange }: Props) {
                   className="slider"
                   type="range"
                   min={1}
-                  max={120}
+                  max={75}
                   value={length}
                   onChange={(e) => setLength(Number(e.target.value))}
                 />

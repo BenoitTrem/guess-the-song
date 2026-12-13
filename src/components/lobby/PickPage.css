@@ -174,3 +174,69 @@
 .picked li:hover {
   transform: translateY(-2px);
 }
+
+.search-row .center {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.remove-btn {
+  align-self: center;
+}
+
+@media (max-width: 600px) {
+  .search-row {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .search-row .center {
+    width: 100%;
+  }
+
+  .search-row .center button {
+    flex: 1;
+  }
+  .clip-editor .actions {
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 1rem;
+  }
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+@media (max-width: 600px) {
+  .result-btn {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .result-btn img {
+    width: 60%;
+    max-width: 220px;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    align-self: center;
+  }
+
+  .result-btn span {
+    font-size: 0.9rem;
+  }
+
+  .result-btn strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
