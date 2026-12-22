@@ -31,6 +31,7 @@
   flex-direction: column;
   gap: 10px;
   padding-right: 4px;
+  width: auto;
 }
 
 .chat-empty {
@@ -91,14 +92,17 @@
   display: flex;
   gap: 8px;
   align-items: stretch;
+  width: 100%;
 }
 
 .chat-row textarea {
   flex: 1;
+  width: 100%;
   min-width: 0;
   margin: 0;
   resize: none;
 }
+
 .chat-gif {
   display: block;
   max-width: 100%;
@@ -145,10 +149,23 @@
   max-height: 45px;
 }
 
+.chat .chat-form,
+.chat .chat-row {
+  width: 100%;
+  max-width: none;
+  align-self: stretch;
+}
+
+.chat .chat-row textarea {
+  flex: 1 1 0;
+  max-width: none;
+}
+
 @media (max-width: 1240px) {
   .chat {
     position: static;
-    width: auto;
+    width: 100%;
+    align-self: stretch;
     height: 280px;
     min-height: 0;
     margin-top: 24px;
@@ -217,7 +234,6 @@
 }
 
 @media (max-width: 600px) {
-  /* 16px stops iOS from zooming in when you tap an input */
   .chat textarea,
   .chat .gif-search input {
     font-size: 16px;
@@ -232,8 +248,8 @@
   }
 
   .chat-row textarea {
-    flex: 1 1 100%;
-    min-height: 56px;
+    flex: 1 1 50%;
+    min-height: 26px;
   }
 
   .chat-row button {

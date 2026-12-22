@@ -17,6 +17,7 @@ import Chat from "./Chat";
 import { Crown } from "lucide-react";
 import { useLobby, forgetLobby } from "../hooks/useLobby";
 import SongRecap from "./SongRecap";
+import Mashup from "./Mashup";
 
 export default function Lobby() {
   const { code } = useParams();
@@ -83,6 +84,8 @@ export default function Lobby() {
     sendChat,
     live,
     sendTyping,
+    togglePause,
+    setMashup,
   } = useLobby(code!, isHost, ready ? username : "");
 
   if (!username) return <Navigate to="/" replace />;
@@ -107,6 +110,16 @@ export default function Lobby() {
     if (isHost && players.length > 1) setShowQuitModalHost(true);
     else setShowQuitModalClient(true);
   };
+
+  const pauseButton = isHost ? (
+    <button type="button" className="secondary btn-pause" onClick={togglePause}>
+      {game.paused ? "Resume" : "Pause"}
+    </button>
+  ) : game.paused ? (
+    <span className="paused-msg" role="status">
+      Game paused
+    </span>
+  ) : null;
 
   return (
     <section className="card lobby">
@@ -194,7 +207,11 @@ export default function Lobby() {
           )}
 
           {game.phase === "pick" && (
-            <PickPage timeLeft={game.timeLeft} onSongsChange={submitSongs} />
+            <PickPage
+              timeLeft={game.timeLeft}
+              onSongsChange={submitSongs}
+              pauseButton={pauseButton}
+            />
           )}
           {(game.phase === "guess" ||
             game.phase === "reveal" ||
@@ -209,6 +226,16 @@ export default function Lobby() {
               onReplay={replay}
               live={live}
               onTyping={sendTyping}
+              pauseButton={pauseButton}
+            />
+          )}
+
+          {game.phase === "results" && (
+            <Mashup
+              recap={game.recap}
+              mix={game.mashup}
+              isHost={isHost}
+              onChange={setMashup}
             />
           )}
           {game.phase === "results" && <SongRecap recap={game.recap} />}

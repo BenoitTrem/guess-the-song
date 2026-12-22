@@ -199,3 +199,96 @@
     transform: translateX(4px);
   }
 }
+
+.hide-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  width: 100%;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+
+.lobby .hide-toggle input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.guess-box .guess-error {
+  min-height: 1.4em;
+  font-size: 0.9em;
+  text-align: center;
+}
+
+.sound-orb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.clip-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.clip-seek {
+  width: 100%;
+  max-width: 320px;
+  text-align: center;
+  font-size: 0.85em;
+}
+
+.lobby .clip-seek input {
+  width: 100%;
+  margin: 4px 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.clip-time {
+  font-size: 1.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mashup {
+  text-align: center;
+  margin-top: 1.5rem;
+}
+
+.mash-frame {
+  margin: 0 auto 8px;
+}
+
+.mash-frame.idle {
+  position: absolute;
+  left: -9999px;
+}
+
+.mash-deck {
+  position: absolute;
+  inset: 0;
+}
+
+.mash-title {
+  font-weight: 700;
+  margin: 0;
+}
+
+.mash-deck {
+  opacity: 0;
+  transition: opacity 1.5s;
+  pointer-events: none;
+}
+
+.mash-deck.front {
+  opacity: 1;
+}
+
+.clip-frame.mash-frame {
+  max-width: 480px;
+}

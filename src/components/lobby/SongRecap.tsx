@@ -14,8 +14,8 @@ export default function SongRecap({ recap }: { recap: RecapEntry[] }) {
         <div className="recap-player" key={entry.ownerId}>
           <h4>{entry.ownerName}</h4>
           <ul>
-            {entry.songs.map((s) => (
-              <li key={s.videoId}>
+            {entry.songs.map((s, i) => (
+              <li key={`${s.videoId}-${i}`}>
                 <a
                   className="recap-song"
                   href={`https://www.youtube.com/watch?v=${s.videoId}&t=${s.start}s`}

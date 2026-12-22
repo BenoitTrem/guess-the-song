@@ -10,7 +10,6 @@ type Props = {
   paused: boolean; // no chat while a song plays, so nobody types the answer
 };
 
-// the same player always gets the same color
 const hue = (id: string) => {
   let h = 0;
   for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 360;
@@ -74,7 +73,7 @@ export default function Chat({ messages, myId, onSend, paused }: Props) {
   };
 
   const pick = (url: string) => {
-    if (!gifUrl(url)) return; // same allowlist as before
+    if (!gifUrl(url)) return;
     setAttachment(url);
     setPicking(false);
   };

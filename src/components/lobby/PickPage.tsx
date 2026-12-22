@@ -14,6 +14,7 @@ import "./PickPage.css";
 type Props = {
   timeLeft: number;
   onSongsChange: (songs: Song[]) => void;
+  pauseButton?: React.ReactNode;
 };
 
 type Selected = { id: string; title: string };
@@ -23,7 +24,11 @@ const formatTime = (s: number) =>
 
 const PAGE_SIZE = 5;
 
-export default function PickPage({ timeLeft, onSongsChange }: Props) {
+export default function PickPage({
+  timeLeft,
+  onSongsChange,
+  pauseButton,
+}: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<VideoResult[]>([]);
   const [searching, setSearching] = useState(false);
@@ -173,14 +178,22 @@ export default function PickPage({ timeLeft, onSongsChange }: Props) {
     clearTimeout(stopTimeout.current);
     player.seekTo(start, true);
     player.playVideo();
-    stopTimeout.current = setTimeout(() => player.pauseVideo(), length * 1000);
+    stopTimeout.current = setTimeout(
+      () => player.pauseVideo(),
+      clipLength * 1000,
+    );
   };
 
   const confirm = () => {
     if (!selected || done) return;
     const next = [
       ...songs,
-      { videoId: selected.id, title: selected.title, start, length },
+      {
+        videoId: selected.id,
+        title: selected.title,
+        start,
+        length: clipLength,
+      },
     ];
     setSongs(next);
     onSongsChange(next);
@@ -197,7 +210,8 @@ export default function PickPage({ timeLeft, onSongsChange }: Props) {
     setPage(0);
   };
 
-  const maxStart = Math.max(0, duration - length);
+  const maxStart = Math.max(0, duration - 1);
+  const clipLength = duration ? Math.min(length, duration - start) : length;
 
   const pageCount = Math.ceil(results.length / PAGE_SIZE);
   const visible = results.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
@@ -206,9 +220,12 @@ export default function PickPage({ timeLeft, onSongsChange }: Props) {
     <div className="pick">
       <div className="pick-header">
         <h2>Choose your songs</h2>
-        <span className={`timer ${timeLeft <= 30 ? "urgent" : ""}`}>
-          {formatTime(timeLeft)}
-        </span>
+        <div className="timer-group">
+          {pauseButton}
+          <span className={`timer ${timeLeft <= 30 ? "urgent" : ""}`}>
+            {formatTime(timeLeft)}
+          </span>
+        </div>
       </div>
 
       <p>
@@ -309,14 +326,14 @@ export default function PickPage({ timeLeft, onSongsChange }: Props) {
                   type="range"
                   min={0}
                   max={maxStart}
-                  value={Math.min(start, maxStart)}
+                  value={start}
                   disabled={duration === 0}
                   onChange={(e) => setStart(Number(e.target.value))}
                 />
               </label>
 
               <label>
-                Clip length: {length}s
+                Clip length: {clipLength}s
                 <input
                   className="slider"
                   type="range"

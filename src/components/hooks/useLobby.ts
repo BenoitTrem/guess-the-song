@@ -36,6 +36,11 @@ export type RecapEntry = {
   songs: RecapSong[];
 };
 
+export type Mix = {
+  id: number;
+  songs: (RecapSong & { owner: string })[];
+};
+
 export type GameState = {
   phase: Phase;
   countdown: number;
@@ -46,6 +51,8 @@ export type GameState = {
   gained: Record<string, number>; // points each player won this round
   scores: Record<string, number>;
   recap: RecapEntry[];
+  paused: boolean;
+  mashup: Mix | null;
 };
 export type Feedback = {
   round: number;
@@ -67,6 +74,7 @@ export type Live = {
   round: number;
   texts: Record<string, string>;
   wrong: Record<string, number>;
+  hidden: Record<string, boolean>;
 };
 
 type GuessResult = {
@@ -82,11 +90,11 @@ type Message =
   | { type: "players"; players: Player[] }
   | { type: "game"; game: GameState }
   | { type: "songs"; songs: Song[] }
-  | { type: "guess"; text: string }
+  | { type: "guess"; text: string; hidden: boolean }
   | { type: "say"; text: string } // player -> host
   | { type: "chat"; message: ChatMessage } // host -> everybody
   | { type: "chatHistory"; messages: ChatMessage[] } // host -> a new player
-  | { type: "typing"; text: string } // player -> host
+  | { type: "typing"; text: string; hidden: boolean }
   | { type: "live"; live: Live } // host -> owner and players who found it
   | GuessResult
   | { type: "kicked" };
@@ -103,7 +111,7 @@ const PREFIX = "guessthesong-";
 export const SONGS_REQUIRED = 3;
 export const PICK_SECONDS = 5 * 60;
 export const GUESS_SECONDS = 75;
-export const REVEAL_SECONDS = 15;
+export const REVEAL_SECONDS = 10;
 export const MAX_CHAT_LENGTH = 200;
 const CHAT_HISTORY = 100;
 const CHAT_BURST = 5;
@@ -123,6 +131,8 @@ const INITIAL_GAME: GameState = {
   gained: {},
   scores: {},
   recap: [],
+  paused: false,
+  mashup: null,
 };
 
 type QueueItem = { ownerId: string; ownerName: string; song: Song };
@@ -134,7 +144,6 @@ function shuffle<T>(items: T[]): T[] {
   }
   return items;
 }
-
 const readJson = <T>(key: string): T | null => {
   try {
     const s = sessionStorage.getItem(key);
@@ -190,17 +199,25 @@ export function useLobby(code: string, isHost: boolean, username: string) {
   const [attempt, setAttempt] = useState(0);
   const retries = useRef(0);
   const [live, setLive] = useState<Live | null>(null);
-  const typingRef = useRef<((text: string) => void) | null>(null);
+  const typingRef = useRef<((text: string, hidden: boolean) => void) | null>(
+    null,
+  );
   const [error, setError] = useState("");
 
   const connectionsRef = useRef<Map<string, DataConnection>>(new Map());
   const startRef = useRef<(() => void) | null>(null);
   const submitRef = useRef<((songs: Song[]) => void) | null>(null);
-  const guessRef = useRef<((text: string) => void) | null>(null);
+  const guessRef = useRef<((text: string, hidden: boolean) => void) | null>(
+    null,
+  );
   const replayRef = useRef<(() => void) | null>(null);
   const chatRef = useRef<((text: string) => void) | null>(null);
 
   const fellBack = useRef(false);
+
+  const pauseRef = useRef<(() => void) | null>(null);
+
+  const mashupRef = useRef<((mix: Mix | null) => void) | null>(null);
 
   useEffect(() => {
     if (!username) return;
@@ -234,7 +251,12 @@ export function useLobby(code: string, isHost: boolean, username: string) {
       let roundIndex = saved?.roundIndex ?? -1;
       let chatLog: ChatMessage[] = saved?.chatLog ?? [];
       let hostId = "";
-      let liveData: Live = { round: roundIndex, texts: {}, wrong: {} };
+      let liveData: Live = {
+        round: roundIndex,
+        texts: {},
+        wrong: {},
+        hidden: {},
+      };
       let chatCounter = 0;
       const chatTimes = new Map<string, number[]>();
 
@@ -342,11 +364,11 @@ export function useLobby(code: string, isHost: boolean, username: string) {
       };
 
       const resetLive = () => {
-        liveData = { round: roundIndex, texts: {}, wrong: {} };
+        liveData = { round: roundIndex, texts: {}, wrong: {}, hidden: {} };
         sendLive();
       };
 
-      const handleTyping = (playerId: string, raw: string) => {
+      const handleTyping = (playerId: string, raw: string, hidden: boolean) => {
         const item = queue[roundIndex];
         if (current.phase !== "guess" || !item || playerId === item.ownerId)
           return;
@@ -354,7 +376,11 @@ export function useLobby(code: string, isHost: boolean, username: string) {
 
         liveData = {
           ...liveData,
-          texts: { ...liveData.texts, [playerId]: raw.slice(0, 100) },
+          texts: {
+            ...liveData.texts,
+            [playerId]: hidden ? "" : raw.slice(0, 100),
+          },
+          hidden: { ...liveData.hidden, [playerId]: hidden },
         };
         sendLive();
       };
@@ -413,6 +439,8 @@ export function useLobby(code: string, isHost: boolean, username: string) {
         });
         resetLive();
         timer = setInterval(() => {
+          if (current.paused) return;
+
           left -= 1;
           if (left > 0) publish({ timeLeft: left });
           else endRound();
@@ -431,6 +459,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
           reveal: { title: item.song.title, ownerName: item.ownerName },
         });
         timer = setInterval(() => {
+          if (current.paused) return;
           left -= 1;
           if (left > 0) publish({ timeLeft: left });
           else nextRound();
@@ -450,7 +479,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
         }
       };
 
-      const handleGuess = (playerId: string, text: string) => {
+      const handleGuess = (playerId: string, text: string, hidden: boolean) => {
         const item = queue[roundIndex];
         if (current.phase !== "guess" || !item || playerId === item.ownerId)
           return;
@@ -471,19 +500,18 @@ export function useLobby(code: string, isHost: boolean, username: string) {
           // the people watching see this guess flash red, then it clears
           liveData = {
             ...liveData,
-            texts: { ...liveData.texts, [playerId]: text },
+            texts: { ...liveData.texts, [playerId]: hidden ? "" : text },
             wrong: {
               ...liveData.wrong,
               [playerId]: (liveData.wrong[playerId] ?? 0) + 1,
             },
           };
           sendLive();
-
           const wrongRound = roundIndex;
           timeouts.push(
             setTimeout(() => {
               if (wrongRound !== roundIndex) return;
-              if (liveData.texts[playerId] !== text) return;
+              if (!hidden && liveData.texts[playerId] !== text) return;
               liveData = {
                 ...liveData,
                 texts: { ...liveData.texts, [playerId]: "" },
@@ -566,7 +594,8 @@ export function useLobby(code: string, isHost: boolean, username: string) {
 
       // Everyone picked their songs -> no need to wait for the timer
       const checkAllDone = () => {
-        if (current.phase !== "pick" || list.length === 0) return;
+        if (current.paused || current.phase !== "pick" || list.length === 0)
+          return;
         const allDone = list.every(
           (p) => (songsByPlayer.get(p.id)?.length ?? 0) >= SONGS_REQUIRED,
         );
@@ -578,6 +607,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
         publish({ phase: "pick", countdown: 0, timeLeft: left });
 
         timer = setInterval(() => {
+          if (current.paused) return;
           left -= 1;
           if (left > 0) publish({ timeLeft: left });
           else startGuessing();
@@ -604,6 +634,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
       const runTimer = (left: number, onEnd: () => void) => {
         clearInterval(timer);
         timer = setInterval(() => {
+          if (current.paused) return;
           left -= 1;
           if (left > 0) publish({ timeLeft: left });
           else onEnd();
@@ -633,9 +664,9 @@ export function useLobby(code: string, isHost: boolean, username: string) {
         save();
         checkAllDone();
       };
-      guessRef.current = (text) => handleGuess(hostId, text);
+      guessRef.current = (text, hidden) => handleGuess(hostId, text, hidden);
+      typingRef.current = (text, hidden) => handleTyping(hostId, text, hidden);
       chatRef.current = (text) => addChat(hostId, text);
-      typingRef.current = (text) => handleTyping(hostId, text);
       replayRef.current = () => {
         if (current.phase !== "results") return;
         clearInterval(timer);
@@ -644,8 +675,18 @@ export function useLobby(code: string, isHost: boolean, username: string) {
         roundIndex = -1;
         setFeedback(null);
         publish({ ...INITIAL_GAME });
-        liveData = { round: -1, texts: {}, wrong: {} };
+        liveData = { round: -1, texts: {}, wrong: {}, hidden: {} };
         setLive(null);
+      };
+
+      pauseRef.current = () => {
+        if (!["pick", "guess", "reveal"].includes(current.phase)) return;
+        publish({ paused: !current.paused });
+        checkAllDone();
+      };
+
+      mashupRef.current = (mix) => {
+        if (current.phase === "results") publish({ mashup: mix });
       };
 
       peer.on("open", (id) => {
@@ -686,13 +727,17 @@ export function useLobby(code: string, isHost: boolean, username: string) {
             checkAllDone();
           }
           if (msg.type === "guess") {
-            handleGuess(conn.peer, String(msg.text).slice(0, 100));
+            handleGuess(
+              conn.peer,
+              String(msg.text).slice(0, 100),
+              !!msg.hidden,
+            );
           }
           if (msg.type === "say") {
             addChat(conn.peer, msg.text);
           }
           if (msg.type === "typing") {
-            handleTyping(conn.peer, String(msg.text));
+            handleTyping(conn.peer, String(msg.text), !!msg.hidden);
           }
         });
 
@@ -809,8 +854,10 @@ export function useLobby(code: string, isHost: boolean, username: string) {
         if (conn?.open) conn.send(m);
       };
       submitRef.current = (songs) => send({ type: "songs", songs });
-      typingRef.current = (text) => send({ type: "typing", text });
-      guessRef.current = (text) => send({ type: "guess", text });
+      typingRef.current = (text, hidden) =>
+        send({ type: "typing", text, hidden });
+      guessRef.current = (text, hidden) =>
+        send({ type: "guess", text, hidden });
       chatRef.current = (text) => send({ type: "say", text });
 
       peer.on("open", (id) => {
@@ -854,6 +901,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
       timeouts.forEach(clearTimeout);
       typingRef.current = null;
       connectionsRef.current.clear();
+
       peer.destroy();
     };
   }, [code, isHost, username, attempt]);
@@ -871,13 +919,17 @@ export function useLobby(code: string, isHost: boolean, username: string) {
   // Call this every time the player confirms a song (sends the full list)
   const submitSongs = (songs: Song[]) => submitRef.current?.(songs);
 
-  const submitGuess = (text: string) => guessRef.current?.(text);
+  const submitGuess = (text: string, hidden: boolean) =>
+    guessRef.current?.(text, hidden);
+  const sendTyping = (text: string, hidden: boolean) =>
+    typingRef.current?.(text, hidden);
 
   const replay = () => replayRef.current?.();
 
   const sendChat = (text: string) => chatRef.current?.(text);
 
-  const sendTyping = (text: string) => typingRef.current?.(text);
+  const togglePause = () => pauseRef.current?.();
+  const setMashup = (mix: Mix | null) => mashupRef.current?.(mix);
 
   return {
     players,
@@ -895,5 +947,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
     sendChat,
     live,
     sendTyping,
+    togglePause,
+    setMashup,
   };
 }

@@ -163,3 +163,9 @@
 .lobby {
   position: relative;
 }
+
+.paused-msg {
+  font-size: 0.85em;
+  font-weight: 600;
+  color: #facc15;
+}
