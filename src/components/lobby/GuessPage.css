@@ -230,7 +230,28 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  background:
+    linear-gradient(var(--card-bg, #172340), var(--card-bg, #172340))
+      padding-box,
+    conic-gradient(
+        from var(--angle, 0deg),
+        var(--card-edge, #2c3e66) 0%,
+        var(--accent, #3b82f6) 12%,
+        var(--accent-hover, #60a5fa) 18%,
+        var(--card-edge, #2c3e66) 32%,
+        var(--card-edge, #2c3e66) 100%
+      )
+      border-box;
+  background-color: #172340;
+  border: 1px solid transparent;
+  transition: transform 0.2s ease;
+  animation: border-spin 6s linear infinite;
 }
+
+.sound-orb:hover {
+  transform: scale(1.02) translateY(-3px);
+}
+
 .clip-buttons {
   display: flex;
   justify-content: center;
@@ -291,4 +312,376 @@
 
 .clip-frame.mash-frame {
   max-width: 480px;
+}
+
+.toasts {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.toast {
+  position: absolute;
+  translate: -50% -50%;
+  max-width: min(80vw, 300px);
+  padding: 10px 18px;
+  background: var(--toast-bg);
+  color: var(--toast-fg);
+  border: 3px solid #1a1030;
+  border-radius: 999px;
+  box-shadow: 4px 4px 0 #1a1030;
+  font-weight: 900;
+  font-size: 1rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+  animation: toast-pop 3.2s ease-in-out forwards;
+}
+
+.toast.first {
+  font-size: 1.25rem;
+  padding: 12px 22px;
+}
+
+.toast-emoji {
+  display: inline-block;
+  margin-right: 6px;
+  animation: emoji-spin 0.6s ease 0.15s 2;
+}
+
+@keyframes toast-pop {
+  0% {
+    opacity: 0;
+    transform: rotate(calc(var(--rot) - 25deg)) scale(0.2);
+  }
+  10% {
+    opacity: 1;
+    transform: rotate(calc(var(--rot) + 6deg)) scale(1.3);
+  }
+  16% {
+    transform: rotate(var(--rot)) scale(0.92);
+  }
+  22% {
+    transform: rotate(var(--rot)) scale(1);
+  }
+  40% {
+    transform: rotate(calc(var(--rot) - 3deg)) scale(1.05);
+  }
+  60% {
+    transform: rotate(calc(var(--rot) + 3deg)) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: rotate(var(--rot)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(calc(var(--rot) + 20deg)) scale(0.2) translateY(-40px);
+  }
+}
+
+@keyframes emoji-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation-name: toast-fade;
+  }
+  .toast-emoji {
+    animation: none;
+  }
+  @keyframes toast-fade {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    10%,
+    85% {
+      opacity: 1;
+    }
+  }
+}
+@media (max-width: 600px) {
+  .toast {
+    max-width: 68vw;
+    padding: 6px 12px;
+    border-width: 2px;
+    box-shadow: 2px 2px 0 #1a1030;
+    font-size: 0.8rem;
+    line-height: 1.25;
+  }
+
+  .toast.first {
+    font-size: 0.95rem;
+    padding: 8px 14px;
+  }
+
+  .toast-emoji {
+    margin-right: 4px;
+  }
+}
+
+.streak-name {
+  --size: 1em;
+  --glow: transparent;
+  --fire: none;
+  --fill: linear-gradient(90deg, #fbbf24, #f97316, #fbbf24);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.streak-text {
+  display: inline-block;
+  font-weight: 800;
+  background: var(--fill);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 5px var(--glow));
+  animation: streak-shine 2.4s linear infinite;
+}
+
+.flame {
+  display: inline-flex;
+  align-items: flex-end;
+  line-height: 1;
+  font-size: var(--size);
+  animation: flame-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.flame-icon {
+  position: relative;
+  display: inline-block;
+  transform-origin: 50% 100%;
+  filter: var(--fire) drop-shadow(0 0 4px var(--glow));
+  animation: flicker 1.2s ease-in-out infinite;
+}
+
+.flame small {
+  display: inline-block;
+  margin-left: 2px;
+  font-size: 0.65em;
+  font-weight: 900;
+  color: var(--text-h);
+  text-shadow: 0 0 6px var(--glow);
+  animation: num-bob 1.4s ease-in-out infinite;
+}
+
+.flame-icon::before,
+.flame-icon::after {
+  content: "";
+  position: absolute;
+  bottom: 60%;
+  left: 20%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fde047;
+  opacity: 0;
+}
+
+.streak-name[data-level="2"] {
+  --size: 1.2em;
+  --glow: #f97316;
+  --fill: linear-gradient(90deg, #fde047, #f97316, #ef4444, #fde047);
+}
+[data-level="2"] .streak-text {
+  animation:
+    streak-shine 1.8s linear infinite,
+    hop 1.2s ease-in-out infinite;
+}
+[data-level="2"] .flame-icon {
+  animation-duration: 0.7s;
+}
+[data-level="2"] .flame small {
+  animation: num-jump 1.2s ease-in-out infinite;
+}
+[data-level="2"] .flame-icon::before {
+  animation: ember 1.2s ease-out infinite;
+}
+
+.streak-name[data-level="3"] {
+  --size: 1.4em;
+  --glow: #ef4444;
+  --fill: linear-gradient(90deg, #fde047, #ef4444, #f472b6, #fde047);
+}
+[data-level="3"] .streak-text {
+  animation:
+    streak-shine 1.2s linear infinite,
+    shake 0.5s linear infinite;
+}
+[data-level="3"] .flame-icon {
+  animation-duration: 0.45s;
+}
+[data-level="3"] .flame small {
+  animation: num-slam 0.9s ease-in infinite;
+}
+
+.streak-name[data-level="4"] {
+  --size: 1.6em;
+  --glow: #38bdf8;
+  --fire: hue-rotate(180deg) saturate(2);
+  --fill: linear-gradient(90deg, #e0f2fe, #38bdf8, #6366f1, #e0f2fe);
+}
+[data-level="4"] .streak-text {
+  animation:
+    streak-shine 0.9s linear infinite,
+    zap 0.8s steps(2) infinite;
+}
+[data-level="4"] .flame-icon {
+  animation-duration: 0.3s;
+}
+[data-level="4"] .flame small {
+  animation: zap 0.35s steps(2) infinite;
+}
+
+.streak-name[data-level="5"] {
+  --size: 1.8em;
+  --glow: #d946ef;
+  --fire: hue-rotate(250deg) saturate(2.5);
+  --fill: linear-gradient(
+    90deg,
+    #f472b6,
+    #a78bfa,
+    #38bdf8,
+    #4ade80,
+    #fde047,
+    #f472b6
+  );
+  padding: 2px 8px;
+  border-radius: 999px;
+  animation: aura 1s ease-in-out infinite;
+}
+[data-level="5"] .streak-text {
+  animation:
+    streak-shine 0.7s linear infinite,
+    wave 0.9s ease-in-out infinite;
+}
+[data-level="5"] .flame-icon {
+  animation-duration: 0.35s;
+}
+[data-level="5"] .flame small {
+  animation: num-spin 1.6s ease-in-out infinite;
+}
+
+[data-level="3"] .flame-icon::before,
+[data-level="4"] .flame-icon::before,
+[data-level="5"] .flame-icon::before {
+  animation: ember 0.8s ease-out infinite;
+}
+[data-level="3"] .flame-icon::after,
+[data-level="4"] .flame-icon::after,
+[data-level="5"] .flame-icon::after {
+  left: 70%;
+  animation: ember 0.8s ease-out 0.4s infinite;
+}
+
+@keyframes streak-shine {
+  to {
+    background-position: 200% 0;
+  }
+}
+@keyframes flame-pop {
+  from {
+    transform: scale(2.5) rotate(-30deg);
+    opacity: 0;
+  }
+}
+@keyframes flicker {
+  50% {
+    transform: scale(0.92, 1.18) rotate(5deg);
+  }
+}
+@keyframes ember {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(6px, -18px) scale(0.3);
+  }
+}
+@keyframes num-bob {
+  50% {
+    transform: translateY(-2px);
+  }
+}
+@keyframes num-jump {
+  40% {
+    transform: translateY(-6px) scale(1.2);
+  }
+  60% {
+    transform: translateY(0) scale(1.1, 0.8);
+  }
+}
+@keyframes num-slam {
+  50% {
+    transform: scale(1.6) rotate(-12deg);
+  }
+  70% {
+    transform: scale(0.8);
+  }
+}
+@keyframes num-spin {
+  50% {
+    transform: scale(1.4);
+  }
+  80%,
+  100% {
+    transform: rotate(360deg);
+  }
+}
+@keyframes hop {
+  40% {
+    transform: translateY(-3px) scale(1.05);
+  }
+}
+@keyframes shake {
+  25% {
+    transform: translateX(-1.5px) rotate(-2deg);
+  }
+  75% {
+    transform: translateX(1.5px) rotate(2deg);
+  }
+}
+@keyframes zap {
+  25% {
+    transform: translate(-2px, 1px) skewX(-10deg);
+  }
+  50% {
+    transform: translate(2px, -1px) skewX(8deg);
+  }
+}
+@keyframes wave {
+  50% {
+    transform: translateY(-3px) scale(1.1) rotate(-3deg);
+  }
+}
+@keyframes aura {
+  0%,
+  100% {
+    box-shadow: 0 0 4px #a78bfa;
+  }
+  50% {
+    box-shadow:
+      0 0 16px #f472b6,
+      inset 0 0 8px #a78bfa;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .streak-name,
+  .streak-name *,
+  .streak-name *::before,
+  .streak-name *::after {
+    animation: none !important;
+  }
 }

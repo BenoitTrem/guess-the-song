@@ -1,0 +1,151 @@
+.res-list {
+  position: relative;
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+}
+
+.res-row {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 64px;
+  transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.res-row.rising {
+  z-index: 2;
+}
+.res-row.rising .res-card {
+  animation: res-pass 0.6s ease-out;
+}
+
+.res-card {
+  --c: var(--accent);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: 2px solid color-mix(in srgb, var(--c) 45%, transparent);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.res-bar {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--c));
+  opacity: 0.3;
+  transform-origin: left;
+}
+
+.res-rank,
+.res-name,
+.res-pts {
+  position: relative;
+}
+.res-rank {
+  width: 1.5em;
+  font-weight: 900;
+  color: var(--c);
+  font-size: 1.3rem;
+}
+
+.res-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 800;
+  color: var(--text-h);
+}
+
+.res-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.res-pts {
+  font-size: clamp(1.2rem, 5vw, 1.7rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-h);
+}
+
+.medal-1 {
+  --c: #fbbf24;
+  box-shadow: 0 0 18px #fbbf2480;
+}
+.medal-2 {
+  --c: #cbd5e1;
+}
+.medal-3 {
+  --c: #d97706;
+}
+
+.medal-1 .res-text {
+  font-size: 1.25rem;
+  background: linear-gradient(90deg, #f59e0b, #fde68a, #fbbf24, #f59e0b);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: res-shine 1.4s linear infinite;
+}
+
+.res-crown {
+  flex-shrink: 0;
+  color: #fbbf24;
+  animation: res-crown 1.2s ease-in-out infinite;
+}
+.champion {
+  animation: res-champion 1.2s ease-in-out infinite;
+}
+.res-title {
+  padding-bottom: 1.5rem;
+  margin-top: 1rem;
+  text-align: center;
+  animation: res-slam 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes res-shine {
+  to {
+    background-position: 200% 0;
+  }
+}
+@keyframes res-pass {
+  40% {
+    transform: scale(1.06);
+    filter: brightness(1.6);
+  }
+}
+@keyframes res-crown {
+  50% {
+    transform: translateY(-4px) rotate(-12deg);
+  }
+}
+@keyframes res-champion {
+  50% {
+    box-shadow: 0 0 34px #fbbf24;
+  }
+}
+@keyframes res-slam {
+  from {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .res-row {
+    transition: none;
+  }
+  .res-row *,
+  .res-title {
+    animation: none !important;
+  }
+}

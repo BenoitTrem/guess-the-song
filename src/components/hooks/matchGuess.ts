@@ -1,7 +1,6 @@
-// src/components/hooks/matchGuess.ts
-// Scores a typed guess against a YouTube title.
-// guessQuality() returns 0 (wrong) or a number from 0.6 (barely accepted)
-// to 1 (perfect). calcPoints() turns that and the time left into points.
+// matchGuess() returns a quality of 0 (wrong) or 0.6 (barely accepted)
+// to 1 (perfect), and whether the song or the artist was found.
+// calcPoints() turns that and the time left into points.
 
 /* ---------- words that never count ---------- */
 
@@ -333,36 +332,50 @@ function unwrapBrackets(title: string): string {
   });
 }
 
-// Everything we accept as a right answer for this title
-function targetsFrom(title: string, stripNoise: boolean): string[] {
-  const targets: string[] = [];
+type Targets = { song: string[]; other: string[] };
+// a featured credit ends at the next separator, not at the end of the title
+const CREDIT_RE = new RegExp(
+  `\\b(?:feat|ft|featuring|prod)\\b\\.?.*?(?=${SEPARATORS.source}|$)`,
+  "gi",
+);
 
-  const collect = (text: string) => {
+function targetsFrom(title: string, stripNoise: boolean): Targets {
+  const song: string[] = [];
+  const other: string[] = []; // artist, or artist + extra words
+
+  const split = (text: string) => {
     const stripped = text
-      .replace(/\b(?:feat|ft|featuring|prod)\b\.?.*$/i, " ") // featured artists, producers
-      .replace(/["“”„«»「」『』《》]/g, " | "); // Artist "Song" or Artist「Song」
-
-    const parts = stripped.split(SEPARATORS).filter((p) => p.trim());
-    targets.push(...parts);
-
-    // "Artist A & Artist B" or "A, B" or "A x B": each artist counts on its own
-    if (parts.length > 1) {
-      const artists = parts[0].split(/\s*(?:,|&|\sx\s)\s*/i);
-      if (artists.length > 1) targets.push(...artists);
-    }
-
-    targets.push(stripped); // the whole title too
+      .replace(/["“”„«»「」『』《》]/g, " | ")
+      .replace(CREDIT_RE, " ");
+    const parts = stripped
+      .split(SEPARATORS)
+      .filter((p) => clean(p, stripNoise));
+    return { stripped, parts };
   };
 
-  // once with every bracket removed, once with the useful brackets kept
-  collect(title.replace(/[([{【〔].*?[)\]}】〕]/g, " "));
-  collect(unwrapBrackets(title));
+  const collect = ({ stripped, parts }: ReturnType<typeof split>) => {
+    // no separator: the whole title is the song
+    if (parts.length < 2) {
+      song.push(stripped);
+      return;
+    }
 
-  return [
-    ...new Set(
-      targets.map((t) => clean(t, stripNoise)).filter((t) => t.length > 0),
-    ),
+    const [artist, name, ...rest] = parts;
+    song.push(name);
+    other.push(artist, ...artist.split(/\s*(?:,|&|\sx\s)\s*/i), ...rest);
+    other.push(stripped);
+  };
+
+  collect(split(unwrapBrackets(title)));
+
+  // also try without brackets, unless that removes the song name itself
+  const bare = split(title.replace(/[([{【〔].*?[)\]}】〕]/g, " "));
+  if (other.length === 0 || bare.parts.length > 1) collect(bare);
+
+  const tidy = (list: string[]) => [
+    ...new Set(list.map((t) => clean(t, stripNoise)).filter(Boolean)),
   ];
+  return { song: tidy(song), other: tidy(other) };
 }
 
 // 0 = this word was not found, otherwise 0.8 to 1 (1 = typed exactly)
@@ -411,48 +424,54 @@ function targetQuality(guess: string, target: string): number {
   return best;
 }
 
-export function guessQuality(guess: string, title: string): number {
-  // junk words are removed from both sides, so typing "official" or "remake" is worth nothing
+export type Match = { quality: number; isSong: boolean };
+
+export function matchGuess(guess: string, title: string): Match {
   let stripNoise = true;
   let targets = targetsFrom(title, true);
 
-  // a title that is only junk words (a song really called "Music"): keep them
-  if (targets.length === 0) {
+  if (targets.song.length + targets.other.length === 0) {
     stripNoise = false;
     targets = targetsFrom(title, false);
   }
 
   const g = clean(guess, stripNoise);
-  if (g.length < 2) return 0;
-  return Math.max(0, ...targets.map((t) => targetQuality(g, t)));
+  if (g.length < 2) return { quality: 0, isSong: false };
+
+  const best = (list: string[]) =>
+    Math.max(0, ...list.map((t) => targetQuality(g, t)));
+
+  const song = best(targets.song);
+  if (song > 0) return { quality: song, isSong: true };
+  return { quality: best(targets.other), isSong: false };
 }
 
 export function isCorrectGuess(guess: string, title: string): boolean {
-  return guessQuality(guess, title) > 0;
+  return matchGuess(guess, title).quality > 0;
 }
 
 /* ---------- points ---------- */
 
 export const POINTS = {
-  base: 400, // for any correct guess
-  speed: 500, // extra, scaled by how much time is left
-  firstBonus: 100, // for the first player to find it
+  base: 150,
+  speed: 750,
+  firstBonus: 100,
+  artist: 0.5, // an artist guess is worth half
 };
-// best possible: (400 + 500) x 1.0 + 100 = 1000
-// worst possible: 400 x 0.6 = 240
 
 export function calcPoints(
-  quality: number,
+  { quality, isSong }: Match,
   timeLeft: number,
   totalTime: number,
   isFirst: boolean,
 ): number {
-  const speed = Math.max(0, Math.min(1, timeLeft / totalTime));
+  const left = Math.max(0, Math.min(1, timeLeft / totalTime));
+  const speed = Math.pow(left, 1.5); // drops fast early on
 
-  // 0.6 quality (barely accepted) -> 60% of the points, 1.0 -> 100%
   const precision = Math.max(0, Math.min(1, (quality - 0.6) / 0.4));
-  const multiplier = 0.6 + 0.4 * precision;
+  const points =
+    (POINTS.base + POINTS.speed * speed) * (0.6 + 0.4 * precision) +
+    (isFirst ? POINTS.firstBonus : 0);
 
-  const points = (POINTS.base + POINTS.speed * speed) * multiplier;
-  return Math.round(points + (isFirst ? POINTS.firstBonus : 0));
+  return Math.round(points * (isSong ? 1 : POINTS.artist));
 }

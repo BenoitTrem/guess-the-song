@@ -9,7 +9,8 @@ import type {
 import { loadYouTubeApi } from "../hooks/youtube";
 import "./GuessPage.css";
 import { getVolume, useVolume } from "../hooks/volume";
-import { Crown } from "lucide-react";
+import confetti from "canvas-confetti";
+import Results from "./Results";
 
 type Props = {
   game: GameState;
@@ -24,6 +25,73 @@ type Props = {
   pauseButton?: React.ReactNode;
 };
 
+const FOUND_PHRASES = [
+  "{name} found it!",
+  "{name} nailed it!",
+  "{name} cracked the code!",
+  "{name} knew that one!",
+  "{name} is on fire!",
+  "{name} has golden ears!",
+  "Too slow! {name} got it",
+  "{name} got it, hurry up!",
+  "{name} says hi from the top",
+  "{name} isn't even trying",
+];
+
+const FIRST_PHRASES = [
+  "{name} got it first!",
+  "{name} was the fastest!",
+  "First blood: {name}!",
+  "{name} struck first!",
+];
+
+type Toast = {
+  id: number;
+  text: string;
+  emoji: string;
+  x: number;
+  y: number;
+  rot: number;
+  bg: string;
+  fg: string;
+  first: boolean;
+};
+
+const GOLD = { bg: "#fbbf24", fg: "#1a1030" };
+
+const PALETTE = [
+  GOLD,
+  { bg: "var(--accent)", fg: "#ffffff" },
+  { bg: "var(--accent-hover)", fg: "#0b1120" },
+  { bg: "var(--accent-edge)", fg: "#ffffff" },
+  { bg: "var(--text-h)", fg: "#0b1120" },
+  { bg: "#f472b6", fg: "#1a1030" },
+  { bg: "#4ade80", fg: "#052e16" },
+  { bg: "#a78bfa", fg: "#1a1030" },
+];
+
+const BOTTOM_CHANCE = 0.25;
+
+const EMOJIS = [
+  "🎉",
+  "🔥",
+  "🎯",
+  "⚡",
+  "🧠",
+  "👏",
+  "🚀",
+  "💥",
+  "🎶",
+  "😎",
+  "🤯",
+  "🏆",
+];
+
+const rand = (min: number, max: number) => min + Math.random() * (max - min);
+
+const pick = <T,>(items: T[]): T =>
+  items[Math.floor(Math.random() * items.length)];
+
 export function SoundOrb({ playing }: { playing: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const playingRef = useRef(playing);
@@ -32,7 +100,7 @@ export function SoundOrb({ playing }: { playing: boolean }) {
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
     if (!ctx) return;
-    ctx.setTransform(0.5, 0, 0, 0.5, 0, 0); // draw at half resolution
+    ctx.setTransform(0.5, 0, 0, 0.5, 0, 0);
     let frame = 0;
     let last = performance.now();
     let t = 0;
@@ -245,7 +313,6 @@ function ClipPlayer({
             else play();
           },
           onStateChange: (e: any) => {
-            console.log("player state", e.data, e.target.getCurrentTime());
             setPlaying(e.data === 1);
           },
         },
@@ -328,6 +395,22 @@ function ClipPlayer({
   );
 }
 
+const MIN_STREAK = 2;
+
+function PlayerName({ name, streak }: { name: string; streak: number }) {
+  if (streak < MIN_STREAK) return <span>{name}</span>;
+  const level = Math.min(streak - 1, 5);
+  return (
+    <span className="streak-name" data-level={level}>
+      <span className="streak-text">{name}</span>
+      <span key={streak} className="flame" title={`${streak} in a row`}>
+        <span className="flame-icon">🔥</span>
+        <small>{streak}</small>
+      </span>
+    </span>
+  );
+}
+
 function LiveGuesses({
   live,
   round,
@@ -403,7 +486,7 @@ function Scoreboard({
         const got = game.solved.includes(p.id);
         return (
           <li key={p.id} className={got ? "solved" : ""}>
-            <span>{p.name}</span>
+            <PlayerName name={p.name} streak={game.streaks?.[p.id] ?? 0} />
 
             <span className="score-info">
               {got && (
@@ -420,71 +503,6 @@ function Scoreboard({
         );
       })}
     </ul>
-  );
-}
-
-function Results({
-  game,
-  players,
-  isHost,
-  onReplay,
-}: {
-  game: GameState;
-  players: Player[];
-  isHost: boolean;
-  onReplay: () => void;
-}) {
-  const ranked = [...players].sort(
-    (a, b) => (game.scores[b.id] ?? 0) - (game.scores[a.id] ?? 0),
-  );
-  const score = (p: Player) => game.scores[p.id] ?? 0;
-  const top = ranked.length ? score(ranked[0]) : 0;
-  const winners = ranked.filter((p) => score(p) === top);
-
-  let title = "Nobody scored this time";
-  if (top > 0) {
-    title =
-      winners.length === 1
-        ? `${winners[0].name} wins!`
-        : `It's a tie: ${winners.map((w) => w.name).join(", ")}`;
-  }
-
-  // players with the same score share the same rank
-  const ranks: number[] = [];
-  ranked.forEach((p, i) => {
-    ranks.push(
-      i > 0 && score(p) === score(ranked[i - 1]) ? ranks[i - 1] : i + 1,
-    );
-  });
-
-  return (
-    <div className="guess">
-      <h2>{title}</h2>
-      <ol className="leaderboard">
-        {ranked.map((p, i) => (
-          <li
-            key={p.id}
-            className={top > 0 && score(p) === top ? "winner" : ""}
-          >
-            <span className="rank">{ranks[i]}</span>
-            <span className="name">
-              {top > 0 && score(p) === top && (
-                <Crown size={18} className="crown" />
-              )}
-              {p.name}
-            </span>
-            <span className="pts">{score(p).toLocaleString()} pts</span>
-          </li>
-        ))}
-      </ol>
-      {isHost ? (
-        <button className="start-btn" onClick={onReplay}>
-          Play again
-        </button>
-      ) : (
-        <p className="hint">Waiting for the leader to start another game...</p>
-      )}
-    </div>
   );
 }
 
@@ -511,6 +529,61 @@ export default function GuessPage({
     setText("");
     onTyping("", hidden);
   }, [roundIndex]);
+
+  useEffect(() => {
+    if (!feedback?.correct) return;
+    if (Date.now() - feedback.n > 2000) return;
+
+    confetti({
+      particleCount: feedback.perfect ? 160 : 80,
+      spread: feedback.perfect ? 90 : 65,
+      origin: { y: 0.6 },
+      disableForReducedMotion: true,
+    });
+  }, [feedback?.n]);
+
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const toastId = useRef(0);
+  const seenSolved = useRef<{ round: number; ids: string[] } | null>(null);
+
+  useEffect(() => {
+    const prev = seenSolved.current;
+    seenSolved.current = { round: roundIndex, ids: game.solved };
+
+    if (!prev || prev.round !== roundIndex) return;
+
+    const fresh = game.solved.filter((id) => !prev.ids.includes(id));
+    fresh.forEach((id, i) => {
+      if (id === myId) return;
+      const name = players.find((p) => p.id === id)?.name ?? "Someone";
+      const first = prev.ids.length === 0 && i === 0;
+      const text = pick(first ? FIRST_PHRASES : FOUND_PHRASES).replace(
+        "{name}",
+        name,
+      );
+
+      const colors = first ? GOLD : pick(PALETTE);
+      const atBottom = Math.random() < BOTTOM_CHANCE;
+      const narrow = window.innerWidth < 600;
+
+      const toast: Toast = {
+        id: toastId.current++,
+        text,
+        emoji: pick(EMOJIS),
+        x: narrow ? rand(25, 75) : rand(12, 88),
+        y: atBottom ? rand(88, 94) : rand(6, 14),
+        rot: rand(-12, 12),
+        bg: colors.bg,
+        fg: colors.fg,
+        first,
+      };
+      setToasts((t) => [...t, toast].slice(-4));
+      window.setTimeout(
+        () => setToasts((t) => t.filter((x) => x.id !== toast.id)),
+        3200,
+      );
+    });
+  }, [game.solved, roundIndex]);
 
   if (game.phase === "results")
     return (
@@ -544,6 +617,27 @@ export default function GuessPage({
 
   return (
     <div className="guess">
+      <div className="toasts" role="status" aria-live="polite">
+        {toasts.map((t) => (
+          <div
+            key={t.id}
+            className={`toast ${t.first ? "first" : ""}`}
+            style={
+              {
+                left: `${t.x}%`,
+                top: `${t.y}%`,
+                "--rot": `${t.rot}deg`,
+                "--toast-bg": t.bg,
+                "--toast-fg": t.fg,
+              } as React.CSSProperties
+            }
+          >
+            <span className="toast-emoji">{t.emoji}</span>
+            {t.text}
+          </div>
+        ))}
+      </div>
+
       <div className="guess-header">
         <h2>Guess the song</h2>
         <div className="timer-group">

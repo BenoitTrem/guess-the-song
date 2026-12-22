@@ -86,6 +86,7 @@ export default function Lobby() {
     sendTyping,
     togglePause,
     setMashup,
+    startGuessRound,
   } = useLobby(code!, isHost, ready ? username : "");
 
   if (!username) return <Navigate to="/" replace />;
@@ -212,6 +213,21 @@ export default function Lobby() {
               onSongsChange={submitSongs}
               pauseButton={pauseButton}
             />
+          )}
+          {game.phase === "ready" && (
+            <>
+              <h2>All set!</h2>
+              {isHost ? (
+                <button className="start-btn" onClick={startGuessRound}>
+                  Start guessing
+                </button>
+              ) : (
+                <p className="hint" role="status">
+                  Waiting on {players.find((p) => p.isHost)?.name ?? "the host"}{" "}
+                  to start...
+                </p>
+              )}
+            </>
           )}
           {(game.phase === "guess" ||
             game.phase === "reveal" ||
