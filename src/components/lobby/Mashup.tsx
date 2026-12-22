@@ -3,6 +3,8 @@ import type { Mix, RecapEntry } from "../hooks/useLobby";
 import { loadYouTubeApi } from "../hooks/youtube";
 import { getVolume } from "../hooks/volume";
 import VolumeSlider from "./VolumeSlider";
+import { mashupTitle } from "../hooks/mashupTitle";
+import "./Mashup.css";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -117,7 +119,13 @@ export default function Mashup({ recap, mix, isHost, onChange }: Props) {
 
   return (
     <div className="mashup">
-      {mix && <h3>Mashup</h3>}
+      {mix && (
+        <div key={mix.id} className="mashup-head">
+          <p className="mashup-kicker">Introducing the brand new hit</p>
+          <h3 className="mashup-title">“{mashupTitle(mix.songs, mix.id)}”</h3>
+          <p className="mashup-by">by The Lobby All-Stars</p>
+        </div>
+      )}
 
       <div className={`clip-frame mash-frame ${mix ? "" : "idle"}`}>
         {[0, 1].map((i) => (

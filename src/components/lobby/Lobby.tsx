@@ -18,6 +18,7 @@ import { Crown } from "lucide-react";
 import { useLobby, forgetLobby } from "../hooks/useLobby";
 import SongRecap from "./SongRecap";
 import Mashup from "./Mashup";
+import Reactions from "./Reactions";
 
 export default function Lobby() {
   const { code } = useParams();
@@ -87,6 +88,8 @@ export default function Lobby() {
     togglePause,
     setMashup,
     startGuessRound,
+    reactions,
+    sendReaction,
   } = useLobby(code!, isHost, ready ? username : "");
 
   if (!username) return <Navigate to="/" replace />;
@@ -255,6 +258,11 @@ export default function Lobby() {
             />
           )}
           {game.phase === "results" && <SongRecap recap={game.recap} />}
+          {(game.phase === "guess" ||
+            game.phase === "reveal" ||
+            game.phase === "results") && (
+            <Reactions reactions={reactions} onReact={sendReaction} />
+          )}
           <Chat
             messages={messages}
             myId={myId}

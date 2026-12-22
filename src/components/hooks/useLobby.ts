@@ -88,17 +88,33 @@ type GuessResult = {
   perfect: boolean;
 };
 
+export const REACTIONS = [
+  "🔥",
+  "😂",
+  "😍",
+  "🤯",
+  "💀",
+  "👎",
+  "👏",
+  "😭",
+  "🤔",
+  "🤮",
+];
+export type Reaction = { id: number; emoji: string; name: string; x: number };
+
 type Message =
   | { type: "join"; name: string }
   | { type: "players"; players: Player[] }
   | { type: "game"; game: GameState }
   | { type: "songs"; songs: Song[] }
   | { type: "guess"; text: string; hidden: boolean }
-  | { type: "say"; text: string } // player -> host
-  | { type: "chat"; message: ChatMessage } // host -> everybody
-  | { type: "chatHistory"; messages: ChatMessage[] } // host -> a new player
+  | { type: "say"; text: string }
+  | { type: "chat"; message: ChatMessage }
+  | { type: "chatHistory"; messages: ChatMessage[] }
   | { type: "typing"; text: string; hidden: boolean }
-  | { type: "live"; live: Live } // host -> owner and players who found it
+  | { type: "live"; live: Live }
+  | { type: "react"; emoji: string }
+  | { type: "reaction"; emoji: string; name: string }
   | GuessResult
   | { type: "kicked" };
 
@@ -226,6 +242,20 @@ export function useLobby(code: string, isHost: boolean, username: string) {
 
   const beginRef = useRef<(() => void) | null>(null);
 
+  const [reactions, setReactions] = useState<Reaction[]>([]);
+  const reactionId = useRef(0);
+  const reactRef = useRef<((emoji: string) => void) | null>(null);
+
+  const addReaction = (emoji: string, name: string) => {
+    const id = reactionId.current++;
+    const x = 8 + Math.random() * 84;
+    setReactions((r) => [...r, { id, emoji, name, x }].slice(-30));
+    setTimeout(
+      () => setReactions((r) => r.filter((item) => item.id !== id)),
+      2600,
+    );
+  };
+
   useEffect(() => {
     if (!username) return;
 
@@ -347,6 +377,25 @@ export function useLobby(code: string, isHost: boolean, username: string) {
           if (c.open) c.send({ type: "chat", message } as Message);
         });
         save();
+      };
+
+      const lastReaction = new Map<string, number>();
+
+      const handleReaction = (playerId: string, emoji: string) => {
+        if (!["guess", "reveal", "results"].includes(current.phase)) return;
+        const player = list.find((p) => p.id === playerId);
+        if (!player || !REACTIONS.includes(emoji)) return;
+
+        // slow down spam
+        const now = Date.now();
+        if (now - (lastReaction.get(playerId) ?? 0) < 300) return;
+        lastReaction.set(playerId, now);
+
+        addReaction(emoji, player.name);
+        connections.forEach((c) => {
+          if (c.open)
+            c.send({ type: "reaction", emoji, name: player.name } as Message);
+        });
       };
 
       /* ---------- live typing ---------- */
@@ -700,6 +749,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
       guessRef.current = (text, hidden) => handleGuess(hostId, text, hidden);
       typingRef.current = (text, hidden) => handleTyping(hostId, text, hidden);
       chatRef.current = (text) => addChat(hostId, text);
+      reactRef.current = (emoji) => handleReaction(hostId, emoji);
       replayRef.current = () => {
         if (current.phase !== "results") return;
         clearInterval(timer);
@@ -776,6 +826,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
           if (msg.type === "typing") {
             handleTyping(conn.peer, String(msg.text), !!msg.hidden);
           }
+          if (msg.type === "react") handleReaction(conn.peer, msg.emoji);
         });
 
         conn.on("close", () => {
@@ -879,6 +930,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
             forgetLobby(code);
             fail("You were removed from the lobby by the leader.");
           }
+          if (msg.type === "reaction") addReaction(msg.emoji, msg.name);
         });
 
         c.on("close", () => {
@@ -896,6 +948,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
       guessRef.current = (text, hidden) =>
         send({ type: "guess", text, hidden });
       chatRef.current = (text) => send({ type: "say", text });
+      reactRef.current = (emoji) => send({ type: "react", emoji });
 
       peer.on("open", (id) => {
         retries.current = 0;
@@ -939,6 +992,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
       typingRef.current = null;
       connectionsRef.current.clear();
       beginRef.current = null;
+      reactRef.current = null;
       peer.destroy();
     };
   }, [code, isHost, username, attempt]);
@@ -969,6 +1023,8 @@ export function useLobby(code: string, isHost: boolean, username: string) {
   const startGuessRound = () => beginRef.current?.();
   const setMashup = (mix: Mix | null) => mashupRef.current?.(mix);
 
+  const sendReaction = (emoji: string) => reactRef.current?.(emoji);
+
   return {
     players,
     status,
@@ -988,5 +1044,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
     togglePause,
     startGuessRound,
     setMashup,
+    reactions,
+    sendReaction,
   };
 }

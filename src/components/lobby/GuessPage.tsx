@@ -28,21 +28,50 @@ type Props = {
 const FOUND_PHRASES = [
   "{name} found it!",
   "{name} nailed it!",
-  "{name} cracked the code!",
   "{name} knew that one!",
   "{name} is on fire!",
   "{name} has golden ears!",
+  "{name} is in the zone!",
+  "{name} knows the vibes",
+  "{name} is cooking!",
+  "Who let {name} cook?",
+  "{name} is the human Shazam",
+  "{name} has this on repeat",
+  "{name} sang it in the shower",
+  "{name} knows every word",
+  "{name}'s playlist is paying off",
+  "{name} has great taste",
+  "Big brain move by {name}",
+  "Round of applause for {name}!",
+  "{name} did their homework",
+  "{name} pretends that was hard",
+  "{name} totally didn't guess that",
+  "{name} will not shut up about this",
+  "{name} has cried to this one",
+  "{name} does this at karaoke",
+  "{name}'s mom played this a lot",
+  "Caught {name} being a superfan",
+  "{name}, we need to talk",
+  "Suspicious... very suspicious, {name}",
   "Too slow! {name} got it",
   "{name} got it, hurry up!",
-  "{name} says hi from the top",
-  "{name} isn't even trying",
 ];
 
 const FIRST_PHRASES = [
   "{name} got it first!",
   "{name} was the fastest!",
-  "First blood: {name}!",
   "{name} struck first!",
+  "Lightning fast, {name}!",
+  "{name} opened the party!",
+  "{name} leads the way!",
+  "{name} showed everyone how it's done",
+  "{name} didn't even blink",
+  "Speed demon: {name}!",
+  "{name} beat you all to it!",
+  "{name} came prepared",
+  "{name} definitely owns the vinyl",
+  "{name} wrote this song, apparently",
+  "{name} is cheating and isn't even being subtle about it.",
 ];
 
 type Toast = {
@@ -57,20 +86,20 @@ type Toast = {
   first: boolean;
 };
 
-const GOLD = { bg: "#fbbf24", fg: "#1a1030" };
-
 const PALETTE = [
-  GOLD,
-  { bg: "var(--accent)", fg: "#ffffff" },
-  { bg: "var(--accent-hover)", fg: "#0b1120" },
-  { bg: "var(--accent-edge)", fg: "#ffffff" },
-  { bg: "var(--text-h)", fg: "#0b1120" },
+  { bg: "#fbbf24", fg: "#1a1030" },
   { bg: "#f472b6", fg: "#1a1030" },
   { bg: "#4ade80", fg: "#052e16" },
   { bg: "#a78bfa", fg: "#1a1030" },
+  { bg: "#38bdf8", fg: "#082f49" },
+  { bg: "#fb923c", fg: "#431407" },
+  { bg: "#ef4444", fg: "#ffffff" },
+  { bg: "#2563eb", fg: "#ffffff" },
+  { bg: "#2dd4bf", fg: "#042f2e" },
+  { bg: "#a3e635", fg: "#1a2e05" },
+  { bg: "#c026d3", fg: "#ffffff" },
+  { bg: "#f8fafc", fg: "#0b1120" },
 ];
-
-const BOTTOM_CHANCE = 0.25;
 
 const EMOJIS = [
   "🎉",
@@ -85,7 +114,21 @@ const EMOJIS = [
   "😎",
   "🤯",
   "🏆",
+  "🎸",
+  "🎤",
+  "🥁",
+  "🎧",
+  "💃",
+  "🕺",
+  "👑",
+  "💎",
+  "🌟",
+  "🦄",
+  "🐐",
+  "🍾",
 ];
+
+const BOTTOM_CHANCE = 0.25;
 
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 
@@ -544,6 +587,7 @@ export default function GuessPage({
 
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastId = useRef(0);
+  const lastColor = useRef("");
   const seenSolved = useRef<{ round: number; ids: string[] } | null>(null);
 
   useEffect(() => {
@@ -562,7 +606,8 @@ export default function GuessPage({
         name,
       );
 
-      const colors = first ? GOLD : pick(PALETTE);
+      const colors = pick(PALETTE.filter((c) => c.bg !== lastColor.current));
+      lastColor.current = colors.bg;
       const atBottom = Math.random() < BOTTOM_CHANCE;
       const narrow = window.innerWidth < 600;
 

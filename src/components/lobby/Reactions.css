@@ -1,0 +1,102 @@
+.react-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 50;
+}
+
+.react-float {
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: react-rise 2.6s ease-out forwards;
+}
+
+.react-float b {
+  font-size: 2.6rem;
+}
+.react-float small {
+  font-weight: 800;
+  color: var(--text-h);
+}
+
+.react-bar {
+  position: sticky;
+  bottom: 8px;
+  z-index: 40;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 15px 0;
+  margin-top: 3rem;
+}
+
+.react-bar button {
+  padding: 5px 8px;
+  font-size: 1.2rem;
+  touch-action: manipulation;
+  transition:
+    translate 0.08s ease,
+    box-shadow 0.08s ease,
+    background-color 0.2s;
+}
+
+small {
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+}
+
+.react-bar button:active {
+  translate: 0 var(--depth);
+  box-shadow: 0 0 0 var(--btn-edge);
+}
+
+@keyframes react-rise {
+  0% {
+    transform: translate(-50%, 0) scale(0.3);
+    opacity: 0;
+  }
+  15% {
+    transform: translate(-50%, -10vh) scale(1.3);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -65vh) rotate(12deg);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-float {
+    bottom: 20%;
+    animation-timing-function: step-end;
+  }
+}
+
+@media (max-width: 600px) {
+  .react-bar {
+    display: grid;
+    grid-template-columns: repeat(6, auto);
+    justify-content: center;
+    gap: 4px;
+    margin: 8px 0;
+  }
+
+  .react-bar button {
+    min-width: 0;
+    margin: 0;
+    padding: 4px 6px;
+    font-size: 1.1rem;
+    line-height: 1.2;
+  }
+
+  .react-float b {
+    font-size: 1.8rem;
+  }
+  .react-float small {
+    font-size: 0.7rem;
+  }
+}
