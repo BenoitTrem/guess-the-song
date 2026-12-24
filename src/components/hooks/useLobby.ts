@@ -39,7 +39,7 @@ export type RecapEntry = {
 
 export type Mix = {
   id: number;
-  songs: (RecapSong & { owner: string })[];
+  songs: (RecapSong & { owner: string; at: number; secs: number })[];
 };
 
 export type GameState = {
@@ -56,6 +56,7 @@ export type GameState = {
   paused: boolean;
   mashup: Mix | null;
   history: Record<string, number>[];
+  picked: Record<string, number>;
 };
 export type Feedback = {
   round: number;
@@ -154,6 +155,7 @@ const INITIAL_GAME: GameState = {
   paused: false,
   mashup: null,
   history: [],
+  picked: {},
 };
 
 type QueueItem = { ownerId: string; ownerName: string; song: Song };
@@ -684,6 +686,12 @@ export function useLobby(code: string, isHost: boolean, username: string) {
         if (allDone) finishPick();
       };
 
+      const saveSongs = (playerId: string, songs: Song[]) => {
+        songsByPlayer.set(playerId, songs);
+        publish({ picked: { ...current.picked, [playerId]: songs.length } });
+        checkAllDone();
+      };
+
       const startPick = () => {
         let left = PICK_SECONDS;
         publish({ phase: "pick", countdown: 0, timeLeft: left });
@@ -741,11 +749,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
       };
 
       // the host picks songs, guesses and chats too
-      submitRef.current = (songs) => {
-        songsByPlayer.set(hostId, songs);
-        save();
-        checkAllDone();
-      };
+      submitRef.current = (songs) => saveSongs(hostId, songs);
       guessRef.current = (text, hidden) => handleGuess(hostId, text, hidden);
       typingRef.current = (text, hidden) => handleTyping(hostId, text, hidden);
       chatRef.current = (text) => addChat(hostId, text);
@@ -809,9 +813,7 @@ export function useLobby(code: string, isHost: boolean, username: string) {
             conn.send({ type: "chatHistory", messages: chatLog } as Message);
           }
           if (msg.type === "songs") {
-            songsByPlayer.set(conn.peer, msg.songs.slice(0, SONGS_REQUIRED));
-            save();
-            checkAllDone();
+            saveSongs(conn.peer, msg.songs.slice(0, SONGS_REQUIRED));
           }
           if (msg.type === "guess") {
             handleGuess(

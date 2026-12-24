@@ -185,6 +185,50 @@
   align-self: flex-end;
 }
 
+.pick .player {
+  position: relative;
+  overflow: visible;
+  border-radius: var(--radius);
+  box-shadow: var(--glow);
+}
+
+.pick .player iframe {
+  display: block;
+  border-radius: var(--radius);
+}
+
+.pick .player::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 2;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: conic-gradient(
+    from var(--angle, 0deg),
+    var(--card-edge) 0%,
+    var(--accent) 12%,
+    var(--accent-hover) 18%,
+    var(--card-edge) 32%,
+    var(--card-edge) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+  animation: border-spin 6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pick .player::after {
+    animation: none;
+  }
+}
+
 @media (max-width: 600px) {
   .search-row {
     flex-direction: column;

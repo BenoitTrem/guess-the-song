@@ -19,6 +19,7 @@ import { useLobby, forgetLobby } from "../hooks/useLobby";
 import SongRecap from "./SongRecap";
 import Mashup from "./Mashup";
 import Reactions from "./Reactions";
+import PickProgress from "./PickProgress";
 
 export default function Lobby() {
   const { code } = useParams();
@@ -208,6 +209,10 @@ export default function Lobby() {
                 </p>
               )}
             </>
+          )}
+
+          {(game.phase === "pick" || game.phase === "ready") && (
+            <PickProgress players={players} picked={game.picked} />
           )}
 
           {game.phase === "pick" && (

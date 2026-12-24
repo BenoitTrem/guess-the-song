@@ -302,7 +302,7 @@
 
 .mash-deck {
   opacity: 0;
-  transition: opacity 1.5s;
+  transition: opacity 0.3s;
   pointer-events: none;
 }
 
@@ -312,6 +312,55 @@
 
 .clip-frame.mash-frame {
   max-width: 480px;
+}
+
+.clip-frame {
+  border-radius: var(--radius);
+  box-shadow: var(--glow);
+}
+
+.clip-frame .clip-video,
+.clip-frame .clip-cover {
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+
+.clip-frame .sound-orb,
+.clip-frame .sound-orb:hover {
+  border: 0;
+  transform: none;
+}
+
+.clip-frame::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  z-index: 2;
+  padding: 3px;
+  border-radius: var(--radius);
+  background: conic-gradient(
+    from var(--angle, 0deg),
+    var(--card-edge) 0%,
+    var(--accent) 12%,
+    var(--accent-hover) 18%,
+    var(--card-edge) 32%,
+    var(--card-edge) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+  animation: border-spin 6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clip-frame::after {
+    animation: none;
+  }
 }
 
 .toasts {

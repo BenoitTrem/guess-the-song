@@ -23,53 +23,81 @@ export default function Mashup({ recap, mix, isHost, onChange }: Props) {
   const [front, setFront] = useState(0);
 
   // plays whatever the host started (keep this above the next effect)
+  // plays whatever the host started (keep this above the next effect)
   useEffect(() => {
     if (!mix || ready < 2) return;
     let alive = true;
 
+    const until = async (check: () => boolean) => {
+      for (let i = 0; i < 80 && alive && !check(); i++) await sleep(100);
+      return alive && check();
+    };
+
+    // load a song silently and park it at its random spot
+    const cue = async (p: any, song: Mix["songs"][number]) => {
+      p.mute();
+      p.loadVideoById({ videoId: song.videoId });
+      const ok = await until(
+        () => p.getPlayerState() === 1 && p.getDuration() > 0,
+      );
+      if (!ok) {
+        if (alive) p.pauseVideo();
+        return false;
+      }
+      const from = song.at * Math.max(0, p.getDuration() - song.secs - 1);
+      p.seekTo(from, true);
+      await sleep(500); // let it buffer
+      if (!alive) return false;
+      p.pauseVideo();
+      return true;
+    };
+
     const run = async () => {
       let old: any = null;
       let deck = 0;
+      let pending = cue(decks.current[deck], mix.songs[0]);
 
-      for (const song of mix.songs) {
+      for (let i = 0; i < mix.songs.length; i++) {
+        const song = mix.songs[i];
+        const following = mix.songs[i + 1];
         const next = decks.current[deck];
-        next.setVolume(0);
-        next.loadVideoById({ videoId: song.videoId, startSeconds: song.start });
 
-        for (let i = 0; i < 80 && alive && next.getPlayerState() !== 1; i++)
-          await sleep(100);
+        const loaded = await pending;
         if (!alive) return;
-        if (next.getPlayerState() !== 1) {
-          next.pauseVideo();
+        if (!loaded) {
+          if (following) pending = cue(next, following);
           continue;
         }
+
+        next.setVolume(0);
+        next.unMute();
+        next.playVideo();
+        await until(() => next.getPlayerState() === 1);
+        if (!alive) return;
 
         setNow(song);
         setFront(deck);
 
-        // crossfade
-        for (let step = 1; step <= 15; step++) {
-          const angle = (step / 15) * (Math.PI / 2);
+        // quick crossfade
+        for (let step = 1; step <= 4; step++) {
+          const angle = (step / 4) * (Math.PI / 2);
           next.setVolume(getVolume() * Math.sin(angle));
           old?.setVolume(getVolume() * Math.cos(angle));
-          await sleep(100);
+          await sleep(75);
           if (!alive) return;
         }
         old?.pauseVideo();
 
-        for (
-          let played = 0, waited = 0;
-          played < 35 && waited < 100;
-          waited++
-        ) {
+        old = next;
+        deck = 1 - deck;
+        if (following) pending = cue(decks.current[deck], following);
+
+        const end = Date.now() + song.secs * 1000;
+        while (Date.now() < end) {
           next.setVolume(getVolume());
           await sleep(100);
           if (!alive) return;
-          if (next.getPlayerState() === 1) played++;
         }
-
-        old = next;
-        deck = 1 - deck;
       }
 
       old?.pauseVideo();
@@ -108,7 +136,12 @@ export default function Mashup({ recap, mix, isHost, onChange }: Props) {
 
   const start = () => {
     const songs = recap.flatMap((e) =>
-      e.songs.map((s) => ({ ...s, owner: e.ownerName })),
+      e.songs.map((s) => ({
+        ...s,
+        owner: e.ownerName,
+        at: Math.random(),
+        secs: 3 + Math.random() * 2,
+      })),
     );
     for (let i = songs.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -127,7 +160,7 @@ export default function Mashup({ recap, mix, isHost, onChange }: Props) {
         </div>
       )}
 
-      <div className={`clip-frame mash-frame ${mix ? "" : "idle"}`}>
+      <div className={`clip-frame mash-frame  ${mix ? "" : "idle"}`}>
         {[0, 1].map((i) => (
           <div
             key={i}
